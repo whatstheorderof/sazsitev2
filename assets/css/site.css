@@ -551,3 +551,23 @@ body.has-player .foot { padding-bottom: 260px; }
 .m-film[aria-pressed="true"] { color: #f2b880; }
 .m-film[aria-pressed="true"] img, .m-film[aria-pressed="true"] .m-film-all { outline-color: #f2b880; }
 @media (max-width: 600px) { .m-cin-btns .m-cin-prev, .m-cin-btns .m-cin-next { display: none; } .m-film { width: 120px; } }
+
+/* museum: time of day and listening booths */
+.m-time { position: absolute; top: 14px; left: var(--gut); display: none; align-items: center; gap: .5rem; padding: .4rem .9rem .4rem .55rem; border-radius: 99px; border: 1px solid rgba(215,221,230,.3); background: rgba(11,16,28,.7); color: #e9edf3; font: inherit; font-size: .95rem; cursor: pointer; backdrop-filter: blur(6px); }
+.museum.is-running .m-time { display: inline-flex; }
+.museum.is-seated .m-time { display: none; }
+.m-time i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe7a8 0 45%, #f2b880 46% 100%); box-shadow: 0 0 10px rgba(255,214,140,.8); }
+.m-time[data-phase="Sunset"] i, .m-time[data-phase="Sunrise"] i, .m-time[data-phase="Dawn"] i { background: radial-gradient(circle, #ffd0a0 0 45%, #ff7fa8 46% 100%); }
+.m-time[data-phase="Night"] i { background: radial-gradient(circle at 35% 35%, #f2f4ff 0 55%, transparent 56%), radial-gradient(circle at 60% 40%, #c9d2ff 0 60%, transparent 61%); box-shadow: 0 0 10px rgba(190,205,255,.7); }
+.m-time:hover { border-color: #f2b880; }
+.m-player { position: absolute; top: 14px; right: var(--gut); width: min(400px, calc(100% - 2 * var(--gut))); display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: .4rem .8rem; padding: .7rem; border-radius: 14px; background: rgba(11,16,28,.88); border: 1px solid rgba(242,184,128,.45); color: #e9edf3; box-shadow: 0 10px 30px rgba(0,0,0,.35); backdrop-filter: blur(8px); animation: m-in .3s cubic-bezier(.16,1,.3,1); user-select: text; -webkit-user-select: text; touch-action: auto; }
+.m-player[hidden] { display: none; }
+.m-player img { width: 52px; height: 52px; object-fit: cover; border-radius: 6px; }
+.m-player-t span { display: block; font-size: .8rem; color: #f2b880; letter-spacing: .04em; text-transform: uppercase; }
+.m-player-t strong { display: block; font-weight: 500; line-height: 1.25; }
+.m-player-close { background: none; color: #d7dde6; border: 1px solid rgba(215,221,230,.35); border-radius: 99px; padding: .3rem .9rem; cursor: pointer; font: inherit; font-size: .9rem; }
+.m-player-close:hover { border-color: #f2b880; color: #f2b880; }
+.m-player-embed { grid-column: 1 / -1; }
+.m-player-embed iframe { display: block; width: 100%; border: 0; border-radius: 10px; background: #000; }
+.museum.is-seated .m-player { display: none; }
+@media (max-width: 600px) { .m-player { top: 60px; } }

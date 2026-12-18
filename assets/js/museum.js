@@ -145,28 +145,84 @@ const initMuseum = (gallery) => {
   // ---------- sky and light
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x7fb6f0) }, mid: { value: new THREE.Color(0xcfe3fb) }, low: { value: new THREE.Color(0xffd6ea) }, sun: { value: new THREE.Vector3(-0.45, 0.55, 0.7).normalize() } },
+    uniforms: { top: { value: new THREE.Color(0x7fb6f0) }, mid: { value: new THREE.Color(0xcfe3fb) }, low: { value: new THREE.Color(0xffd6ea) }, sun: { value: new THREE.Vector3(-0.45, 0.55, 0.7).normalize() }, sunVis: { value: 1 }, night: { value: 0 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top, mid, low, sun; varying vec3 vDir; void main(){ float h = vDir.y; vec3 c = mix(low, mid, smoothstep(-0.02, 0.22, h)); c = mix(c, top, smoothstep(0.22, 0.85, h)); float s = max(dot(vDir, sun), 0.0); c += vec3(1.0,0.9,0.75) * (pow(s, 64.0) * 0.9 + pow(s, 6.0) * 0.18); gl_FragColor = vec4(c, 1.0); }',
+    fragmentShader: `uniform vec3 top, mid, low, sun; uniform float sunVis, night; varying vec3 vDir;
+      void main(){
+        float h = vDir.y; vec3 c = mix(low, mid, smoothstep(-0.02, 0.22, h)); c = mix(c, top, smoothstep(0.22, 0.85, h));
+        float s = max(dot(vDir, sun), 0.0); c += vec3(1.0,0.88,0.7) * (pow(s, 64.0) * 0.9 + pow(s, 6.0) * 0.18) * sunVis;
+        float m = max(dot(vDir, -sun), 0.0); c += vec3(0.85,0.9,1.0) * (smoothstep(0.9993, 0.9996, m) * 0.9 + pow(m, 40.0) * 0.12) * night;
+        vec3 q = floor(vDir * 260.0); float hs = fract(sin(dot(q, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+        c += vec3(step(0.9972, hs) * smoothstep(0.03, 0.35, h) * night * (0.6 + 0.4 * fract(hs * 97.0)));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), skyMat);
   scene.add(sky);
-  { // reflections for gold and water: a painted copy of the sky
-    const c = cv(512, 256, (x, w, h) => {
-      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7fb6f0'); g.addColorStop(0.3, '#bcd9fa'); g.addColorStop(0.47, '#ffd6ea'); g.addColorStop(0.5, '#f6e6ee'); g.addColorStop(1, '#efe6e0');
-      x.fillStyle = g; x.fillRect(0, 0, w, h);
-      const s = x.createRadialGradient(w * 0.18, h * 0.2, 0, w * 0.18, h * 0.2, 60); s.addColorStop(0, 'rgba(255,250,235,1)'); s.addColorStop(1, 'rgba(255,250,235,0)'); x.fillStyle = s; x.fillRect(0, 0, w, h);
-    });
-    const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
-    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
-  }
-  scene.add(new THREE.HemisphereLight(0xdcecff, 0xf2d6c4, 0.6));
+  // reflections for gold and water: painted copies of the sky at three times of day
+  const ENV = (() => {
+    const pm = new THREE.PMREMGenerator(renderer);
+    const make = stops => {
+      const c = cv(512, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+      const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+      const out = pm.fromEquirectangular(t).texture; t.dispose(); return out;
+    };
+    const e = {
+      day: make([[0, '#7fb6f0'], [0.3, '#bcd9fa'], [0.47, '#ffd6ea'], [0.5, '#f6e6ee'], [1, '#efe6e0']]),
+      gold: make([[0, '#6a78d0'], [0.3, '#f2a2c4'], [0.47, '#ffae72'], [0.5, '#f0c4ac'], [1, '#bf9d8f']]),
+      night: make([[0, '#05081c'], [0.35, '#1a1a48'], [0.48, '#55286c'], [0.5, '#2a1d3a'], [1, '#120e1c']]),
+    };
+    pm.dispose(); return e;
+  })();
+  scene.environment = ENV.day;
+  const hemi = new THREE.HemisphereLight(0xdcecff, 0xf2d6c4, 0.6); scene.add(hemi);
+  const lantern = new THREE.PointLight(0xffd9a8, 0, 11, 2); scene.add(lantern);   // a soft glow around you at night
   const sun = new THREE.DirectionalLight(0xfff0db, 1.5);
   sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 90 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
   const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize().multiplyScalar(40);
+
+  // ---------- time of day
+  // One full day every six minutes: the sun crosses the sky for most of it, then the moon and stars come out.
+  const CYCLE = 360, DAYLEN = 0.62;
+  const SKY = {
+    day:   { top: 0x7fb6f0, mid: 0xcfe3fb, low: 0xffd6ea, fog: 0xf6e3ee, sun: 0xfff0db, sunI: 1.5,  hs: 0xdcecff, hg: 0xf2d6c4, hI: 0.6 },
+    gold:  { top: 0x6a78d0, mid: 0xf2a2c4, low: 0xffae72, fog: 0xf1b7bf, sun: 0xffa766, sunI: 1.15, hs: 0xf6c6d8, hg: 0xc98a6a, hI: 0.5 },
+    night: { top: 0x060a22, mid: 0x1a1a48, low: 0x55286c, fog: 0x231c40, sun: 0x9fb6ff, sunI: 0.4,  hs: 0x3a4678, hg: 0x1c1428, hI: 0.34 },
+  };
+  for (const k in SKY) for (const p of ['top', 'mid', 'low', 'fog', 'sun', 'hs', 'hg']) SKY[k][p] = new THREE.Color(SKY[k][p]);
+  const PHASES = [[0, 'Sunrise'], [0.06, 'Morning'], [0.22, 'Midday'], [0.4, 'Afternoon'], [0.54, 'Sunset'], [0.62, 'Night'], [0.95, 'Dawn']];
+  let tod = 0.14, todTarget = null;                             // start mid-morning
+  const sunDir = new THREE.Vector3(), mixC = new THREE.Color(), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let envNow = 'day';
+  function blend(key, w) { mixC.setRGB(0, 0, 0); for (const k of ['day', 'gold', 'night']) mixC.r += SKY[k][key].r * w[k], mixC.g += SKY[k][key].g * w[k], mixC.b += SKY[k][key].b * w[k]; return mixC; }
+  function applyTime() {
+    const th = tod < DAYLEN ? (tod / DAYLEN) * Math.PI : Math.PI + ((tod - DAYLEN) / (1 - DAYLEN)) * Math.PI;
+    sunDir.set(-Math.cos(th) * 0.7, Math.sin(th), 0.45).normalize();
+    const e = sunDir.y, wd = smooth(0.1, 0.42, e), wn = 1 - smooth(-0.26, 0.0, e), w = { day: wd, night: wn, gold: Math.max(0, 1 - wd - wn) };
+    skyMat.uniforms.top.value.copy(blend('top', w)); skyMat.uniforms.mid.value.copy(blend('mid', w)); skyMat.uniforms.low.value.copy(blend('low', w));
+    skyMat.uniforms.sun.value.copy(sunDir); skyMat.uniforms.sunVis.value = smooth(-0.08, 0.04, e); skyMat.uniforms.night.value = wn;
+    scene.fog.color.copy(blend('fog', w));
+    hemi.color.copy(blend('hs', w)); hemi.groundColor.copy(blend('hg', w)); hemi.intensity = SKY.day.hI * w.day + SKY.gold.hI * w.gold + SKY.night.hI * w.night;
+    const sunUp = smooth(-0.06, 0.06, e), moonUp = 1 - smooth(-0.24, -0.06, e);
+    if (e > -0.06) { SUN.copy(sunDir).multiplyScalar(40); sun.color.copy(blend('sun', { day: w.day, gold: w.gold + w.night, night: 0 })); sun.intensity = (SKY.day.sunI * w.day + SKY.gold.sunI * (w.gold + w.night)) * sunUp; }
+    else { SUN.copy(sunDir).multiplyScalar(-40); sun.color.copy(SKY.night.sun); sun.intensity = SKY.night.sunI * moonUp; }
+    if (SUN.y < 6) SUN.y = 6;                                   // keep shadows from stretching for ever at the horizon
+    lantern.intensity = wn * 0.9;
+    const env = wn > 0.5 ? 'night' : w.gold > 0.5 ? 'gold' : 'day';
+    if (env !== envNow) { envNow = env; scene.environment = ENV[env]; }
+    const name = [...PHASES].reverse().find(([t]) => tod >= t)[1];
+    if (timeBtn.dataset.phase !== name) { timeBtn.dataset.phase = name; timeBtn.querySelector('span').textContent = name; }
+  }
+  const timeBtn = document.createElement('button');
+  timeBtn.type = 'button'; timeBtn.className = 'm-time'; timeBtn.title = 'Skip ahead to the next time of day';
+  timeBtn.innerHTML = '<i aria-hidden="true"></i><span></span>';
+  wrap.appendChild(timeBtn);
+  timeBtn.addEventListener('click', () => {                    // fast-forward to the next part of the day
+    const next = PHASES.find(([t]) => t > tod + 0.001); todTarget = next ? next[0] : 1;
+  });
 
   // ---------- building helpers
   const boxGeo = new THREE.BoxGeometry(1, 1, 1), planeGeo = new THREE.PlaneGeometry(1, 1);
@@ -275,7 +331,8 @@ const initMuseum = (gallery) => {
     const { cols, len } = plan(r.items || []);
     const D = isCin ? 15 : len;
     const z0 = z, z1 = z - D, zc = (z0 + z1) / 2, neon = neonMat(NEON[ri % NEON.length]);
-    const room = { ...r, z0, z1, i: ri, arts: [], loaded: false };
+    const room = { ...r, z0, z1, i: ri, arts: [], covers: [], loaded: false };
+    const listens = (r.items || []).filter(it => it.listen);
 
     // floor, walkway and pools
     if (isCin) rect(M.floor, -W / 2, W / 2, z0, z1, 0);
@@ -297,7 +354,7 @@ const initMuseum = (gallery) => {
           const water = new THREE.Mesh(planeGeo, M.water); water.scale.set(pw, seg, 1); water.rotation.x = -Math.PI / 2; water.position.set(pc, -0.1, (za + zb) / 2); water.receiveShadow = true; scene.add(water);
           box(M.marble, pw + 0.2, 0.06, 0.2, pc, 0.03, za, false); box(M.marble, pw + 0.2, 0.06, 0.2, pc, 0.03, zb, false);
           blocks.push({ x0: x0 - 0.25, x1: x1 + 0.25, z0: zb - 0.25, z1: za + 0.25 });
-          for (let bz = za - 1.2; bz > zb + 0.8; bz -= 2.6) bush(sx * (PATH - 0.38), bz, 0.3);
+          if (!listens.length) for (let bz = za - 1.2; bz > zb + 0.8; bz -= 2.6) bush(sx * (PATH - 0.38), bz, 0.3);
         }
         zz = zb;
         const ze = k === n - 1 ? z1 : zz - cross;
@@ -328,12 +385,13 @@ const initMuseum = (gallery) => {
       for (const sx of [-1, 1]) {
         face(sw, H, sx * (DOOR / 2 + sw / 2), H / 2, z1 + 0.31, 0); face(sw, H, sx * (DOOR / 2 + sw / 2), H / 2, z1 - 0.31, Math.PI);
         box(M.marble, sw, H + 0.6, 0.6, sx * (DOOR / 2 + sw / 2), (H + 0.6) / 2, z1);
-        box(M.gold, 0.12, DOOR_H, 0.7, sx * (DOOR / 2 + 0.06), DOOR_H / 2, z1, false);
-        for (const fz of [-0.37, 0.37]) box(neon, 0.05, DOOR_H, 0.04, sx * (DOOR / 2 - 0.02), DOOR_H / 2, z1 + fz, false);
+        // the gold lining sits 2cm inside the opening so it never shares a surface with the marble
+        box(M.gold, 0.12, DOOR_H - 0.02, 0.74, sx * (DOOR / 2 + 0.04), (DOOR_H - 0.02) / 2, z1, false);
+        for (const fz of [-0.38, 0.38]) box(neon, 0.05, DOOR_H - 0.04, 0.04, sx * (DOOR / 2 - 0.035), (DOOR_H - 0.04) / 2, z1 + fz, false);
       }
       box(M.marble, DOOR + 0.2, H + 0.6 - DOOR_H, 0.6, 0, DOOR_H + (H + 0.6 - DOOR_H) / 2, z1);
       box(M.marble, DOOR + 2.4, 0.4, 1.0, 0, H + 0.8, z1); box(M.marble, DOOR + 1.2, 0.4, 0.8, 0, H + 1.2, z1);
-      box(M.gold, DOOR + 0.24, 0.12, 0.7, 0, DOOR_H + 0.06, z1, false);
+      box(M.gold, DOOR + 0.2, 0.12, 0.74, 0, DOOR_H + 0.04, z1, false);
       const nx = data.rooms[ri + 1];
       const sign = plane(new THREE.MeshBasicMaterial({ map: signTex(nx.name, nx.years, NEON[(ri + 1) % NEON.length]), transparent: true, toneMapped: false }), 4.2, 1.05, 0, DOOR_H + (H - DOOR_H) / 2 + 0.05, z1 + 0.32);
       void sign;
@@ -403,6 +461,28 @@ const initMuseum = (gallery) => {
       for (const [bx, bz] of [[-5.6, z0 - 1.2], [5.6, z0 - 1.2], [-5.6, z1 + 2], [5.6, z1 + 2]]) bush(bx, bz, 0.42);
       cinema = { i: ri, seat: { x: 0, z: rowsZ[0] - 0.1 }, screenZ: z1 + 0.16, sw, sh, sy };
     }
+    // listening booths: a podium for each album down the golden walkway, with headphones on a hook
+    if (listens.length) {
+      const pairs = Math.ceil(listens.length / 2), span = D - 4, step = span / pairs;
+      listens.forEach((it, k) => {
+        const sx = k % 2 ? 1 : -1, px = sx * 0.95, pz = z0 - 2 - (Math.floor(k / 2) + 0.5) * step;
+        const item = { type: 'listen', title: it.title, sub: it.sub, listen: it.listen, cover: it.src, href: it.href };
+        const base = box(M.marble, 0.55, 0.98, 0.55, px, 0.49, pz); box(M.gold, 0.6, 0.06, 0.6, px, 0.03, pz, false); box(M.gold, 0.6, 0.04, 0.6, px, 0.98, pz, false);
+        const top = new THREE.Group(); top.position.set(px, 1.08, pz); top.rotation.z = sx * 0.5; scene.add(top);
+        const plate = new THREE.Mesh(boxGeo, M.gold); plate.scale.set(0.62, 0.05, 0.56); plate.castShadow = true; top.add(plate);
+        const coverMat = new THREE.MeshBasicMaterial({ color: 0xd9d4de, toneMapped: false });
+        const cover = new THREE.Mesh(planeGeo, coverMat); cover.scale.set(0.46, 0.46, 1); cover.position.y = 0.027; cover.rotation.set(-Math.PI / 2, 0, -sx * Math.PI / 2); top.add(cover);
+        room.covers.push({ src: it.src, mat: coverMat });
+        const hx = px - sx * 0.3, phones = new THREE.Group(); phones.position.set(hx, 0.78, pz); scene.add(phones);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 8, 24, Math.PI), M.black); band.rotation.y = Math.PI / 2; phones.add(band);
+        for (const cz of [-0.12, 0.12]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 18), M.black); cup.rotation.z = Math.PI / 2; cup.position.z = cz; phones.add(cup); const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.052, 18), M.gold); pad.rotation.z = Math.PI / 2; pad.position.set(-sx * 0.004, 0, cz); pad.scale.set(1, 0.4, 1); phones.add(pad); }
+        box(M.gold, 0.08, 0.03, 0.03, px - sx * 0.31, 0.9, pz, false);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.016, 6, 40), neonMat(NEON[ri % NEON.length])); ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.02, pz); scene.add(ring);
+        item.ring = ring; item.phones = phones;
+        for (const m of [base, plate, cover, band]) { m.userData.item = item; pickables.push(m); }
+        blocks.push({ x0: px - 0.42, x1: px + 0.42, z0: pz - 0.42, z1: pz + 0.42 });
+      });
+    }
     rooms.push(room); z = z1;
   });
   const zEnd = z;
@@ -420,6 +500,7 @@ const initMuseum = (gallery) => {
   const loader = new THREE.TextureLoader();
   function loadRoom(room) {
     if (!room || room.loaded) return; room.loaded = true;
+    room.covers.forEach(c => loader.load(c.src, t => { pix(t); c.mat.map = t; c.mat.color.set(0xffffff); c.mat.needsUpdate = true; }));
     room.arts.forEach(a => loader.load(a.it.src, t => {
       pix(t); a.mat.map = t; a.mat.color.set(0xffffff); a.mat.needsUpdate = true;
       if (!a.known) a.setSize(t.image.width / t.image.height);
@@ -472,8 +553,31 @@ const initMuseum = (gallery) => {
     const d = cinema.seat.z - cinema.screenZ, v = 2 * Math.atan((cinema.sh / 2) / d), hz = 2 * Math.atan(((cinema.sw / 2) / d) / camera.aspect);
     return Math.max(v, hz) * 180 / Math.PI * 1.04;
   }
+  // ---------- listening booth player: keeps playing while you walk round
+  const bar = document.createElement('div');
+  bar.className = 'm-player'; bar.hidden = true; bar.setAttribute('aria-label', 'Listening booth');
+  bar.innerHTML = '<img alt=""><div class="m-player-t"><span>Listening booth</span><strong></strong></div><button type="button" class="m-player-close">Stop</button><div class="m-player-embed"></div>';
+  wrap.appendChild(bar);
+  let playing = null;
+  const glowOff = 0xffffff;
+  function listen(it) {
+    if (playing === it) return;
+    stopListening();
+    playing = it;
+    bar.querySelector('img').src = it.cover; bar.querySelector('strong').textContent = it.title;
+    bar.querySelector('.m-player-embed').innerHTML = `<iframe src="${esc(it.listen.src)}" height="${it.listen.h}" title="${esc(it.title)}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *" loading="lazy"></iframe>`;
+    bar.hidden = false; it.ring.material = neonMat('#f2c14e'); it.ring.scale.setScalar(1.15);
+  }
+  function stopListening() {
+    if (!playing) return;
+    playing.ring.material = neonMat(NEON[rooms.findIndex(r => r.covers.length) % NEON.length]); playing.ring.scale.setScalar(1); playing.phones.position.y = 0.78;
+    playing = null; bar.hidden = true; bar.querySelector('.m-player-embed').innerHTML = '';
+  }
+  void glowOff;
+  bar.querySelector('.m-player-close').addEventListener('click', () => { stopListening(); canvas.focus(); });
   function sit() {
     if (!cinema || seated) return;
+    stopListening();
     seated = true; closePanel(); keys.clear(); sitBtn.hidden = true; label.hidden = true; wrap.classList.add('is-seated');
     glide = { x: cinema.seat.x, z: cinema.seat.z, yaw: 0, y: SEAT_EYE, pitch: Math.atan((cinema.sy - SEAT_EYE) / (cinema.seat.z - cinema.screenZ)), fov: screenFov(), hold: true };
     clearTimeout(sitTimer);
@@ -509,7 +613,7 @@ const initMuseum = (gallery) => {
     const hit = ray.intersectObjects(pickables, false)[0];
     return hit ? hit.object.userData.item : null;
   }
-  const hint = it => it.type === 'seat' ? 'Click to sit down and watch' : it.type === 'text' ? `${it.title}: click to read` : `${it.title || 'Untitled'}: click to open`;
+  const hint = it => it.type === 'seat' ? 'Click to sit down and watch' : it.type === 'listen' ? `${it.title}: click to listen` : it.type === 'text' ? `${it.title}: click to read` : `${it.title || 'Untitled'}: click to open`;
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (seated) return;
@@ -521,7 +625,7 @@ const initMuseum = (gallery) => {
       label.textContent = it ? hint(it) : ''; label.hidden = !it;
     }
   });
-  canvas.addEventListener('pointerup', e => { if (!seated && drag && drag.moved <= 6) { const it = pick(e); if (it) it.type === 'seat' ? sit() : openPanel(it); } drag = null; });
+  canvas.addEventListener('pointerup', e => { if (!seated && drag && drag.moved <= 6) { const it = pick(e); if (it) it.type === 'seat' ? sit() : it.type === 'listen' ? listen(it) : openPanel(it); } drag = null; });
   canvas.addEventListener('pointercancel', () => drag = null);
 
   // joystick (touch)
@@ -579,14 +683,19 @@ const initMuseum = (gallery) => {
     camera.position.set(me.x, me.y, me.z); camera.rotation.y = me.yaw; camera.rotation.x = me.pitch;
     if (camera.fov !== me.fov) { camera.fov = me.fov; }
     camera.updateProjectionMatrix();
+    if (todTarget !== null) { tod += dt * 0.09; if (tod >= todTarget) { tod = todTarget % 1; todTarget = null; } }
+    else tod = (tod + dt / CYCLE) % 1;
+    applyTime();
     sun.position.set(me.x + SUN.x, SUN.y, me.z + SUN.z); sun.target.position.set(me.x, 0, me.z - 6);
+    sky.position.copy(camera.position); lantern.position.set(me.x, me.y + 0.8, me.z);
+    if (playing) playing.phones.position.y = 0.78 + Math.sin(now / 260) * 0.012;
     waterNormal.offset.set(now * 0.00002, now * 0.000035);
     renderer.render(scene, camera);
   }
   loadRoom(rooms[0]); loadRoom(rooms[1]);
   requestAnimationFrame(frame);
   $('.m-enter').addEventListener('click', () => { startEl.hidden = true; running = true; me.yaw = 0; wrap.classList.add('is-running'); canvas.focus(); setRoom(0); });
-  window.__museum = { me, rooms, openPanel, pickables, sit, stand, cinema };
+  window.__museum = { me, rooms, openPanel, pickables, sit, stand, cinema, listen, setTime: t => { tod = t; } };
 };
 (() => {
   const go = gallery => { try { initMuseum(gallery); } catch (e) { console.error(e); } };
