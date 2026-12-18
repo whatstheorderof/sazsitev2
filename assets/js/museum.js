@@ -1,8 +1,19 @@
-/* SAZ museum: a walkable gallery with a cinema. three.js r128 (global THREE). */
-const initMuseum = () => {
+/* SAZ museum: open-air marble courtyards, pools and palms, with a cinema. three.js r128 (global THREE). */
+const initMuseum = (gallery) => {
   const wrap = document.getElementById('museum');
   if (!wrap) return;
   const data = JSON.parse(document.getElementById('museum-data').textContent);
+  // the gallery's photos (assets/data/gallery.json) hang in the gallery room, replacing the copies baked into the page
+  if (gallery && Array.isArray(gallery.photos) && gallery.photos.length) {
+    const room = data.rooms.find(r => r.gallery) || data.rooms.find(r => (r.items || []).some(it => /\/archive\//.test(it.full || it.src || '')));
+    if (room) {
+      const isArch = it => it.type === 'img' && /\/archive\//.test(it.full || it.src || '');
+      const at = Math.max(0, room.items.findIndex(isArch));
+      const rest = room.items.filter(it => !isArch(it));
+      const hung = gallery.photos.map(p => ({ type: 'img', src: p.thumb || p.file, full: p.file, w: p.w, h: p.h, title: 'From the gallery', sub: 'SAZ, from the gallery', href: 'gallery.html', cta: 'See the full gallery' }));
+      room.items = [...rest.slice(0, at), ...hung, ...rest.slice(at)];
+    }
+  }
   const $ = s => wrap.querySelector(s);
   const canvas = $('canvas'), startEl = $('.m-start'), label = $('.m-label'), panel = $('.m-panel'), chips = $('.m-rooms');
   const sitBtn = $('.m-sit'), cin = $('.m-cinema');
@@ -10,15 +21,18 @@ const initMuseum = () => {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) {}
   if (!renderer) { startEl.querySelector('.m-start-inner').innerHTML = '<h1 class="h-xl">museum</h1><p class="lede">Your browser could not start 3D graphics. You can see the same work in the <a href="gallery.html">gallery</a> and on the <a href="releases.html">releases</a> page.</p>'; return; }
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
 
-  const W = 10, H = 4.4, DOOR = 3, DOOR_H = 3, EYE = 1.65, SEAT_EYE = 1.2, FOV = 68;
-  const BG = 0x0b101c;
+  const W = 14, H = 5, DOOR = 3.2, DOOR_H = 3.7, EYE = 1.65, SEAT_EYE = 1.2, FOV = 68;
+  const PATH = 1.4, POOL = 3.9;                                 // centre walkway |x| < PATH, pools PATH..POOL, side walkways POOL..W/2
+  const mobile = matchMedia('(pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const HAZE = 0xf6e3ee;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(BG);
-  scene.fog = new THREE.Fog(BG, 22, 60);
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 120);
+  scene.fog = new THREE.Fog(HAZE, 45, 170);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 500);
   camera.rotation.order = 'YXZ';
 
   // ---------- texture helpers
@@ -27,130 +41,391 @@ const initMuseum = () => {
   function pix(t) { t.encoding = THREE.sRGBEncoding; t.anisotropy = MAXA; return t; }
   function cv(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
   const tex = (w, h, draw) => pix(new THREE.CanvasTexture(cv(w, h, draw)));
+  const rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   function lines(ctx, text, maxW) {
     const out = []; let line = '';
     for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }
     if (line) out.push(line); return out;
   }
-  const shade = (hex, k) => { const c = new THREE.Color(hex).multiplyScalar(k); c.r = Math.min(1, c.r); c.g = Math.min(1, c.g); c.b = Math.min(1, c.b); return '#' + c.getHexString(); };
+  function veins(c, w, h, n, alpha) {                           // soft grey marble veining
+    for (let i = 0; i < n; i++) {
+      c.strokeStyle = `rgba(120,118,140,${alpha * (0.4 + rnd())})`; c.lineWidth = 0.6 + rnd() * 1.6;
+      c.beginPath(); let x = rnd() * w, y = rnd() * h; c.moveTo(x, y);
+      for (let k = 0; k < 6; k++) { const nx = x + (rnd() - 0.3) * w * 0.25, ny = y + (rnd() - 0.5) * h * 0.18; c.quadraticCurveTo((x + nx) / 2 + (rnd() - 0.5) * 40, (y + ny) / 2 + (rnd() - 0.5) * 40, nx, ny); x = nx; y = ny; }
+      c.stroke();
+    }
+  }
   const signTex = (name, sub, colr) => tex(1024, 256, (c, w, h) => {
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = colr; c.font = `900 ${h * 0.5}px ${DISPLAY}`; c.fillText(name.toLowerCase(), w / 2, h * 0.38, w * 0.94);
-    c.fillStyle = '#e9edf3'; c.font = `400 ${h * 0.2}px ${TEXT}`; c.fillText(sub, w / 2, h * 0.82);
+    c.fillStyle = '#1b2440'; c.font = `900 ${h * 0.5}px ${DISPLAY}`; c.fillText(name.toLowerCase(), w / 2, h * 0.38, w * 0.94);
+    c.fillStyle = colr; c.font = `italic 400 ${h * 0.2}px ${TEXT}`; c.fillText(sub, w / 2, h * 0.82);
   });
   const plaqueTex = (title, colr, body) => tex(1024, 1024, (c, w, h) => {
-    c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#121a2b'; c.textBaseline = 'top';
+    c.fillStyle = '#fbf7f0'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#1b2440'; c.textBaseline = 'top';
     c.font = `900 88px ${DISPLAY}`; c.fillText(title.toLowerCase(), 60, 52, w - 120);
     c.fillStyle = colr; c.fillRect(60, 158, 120, 8);
-    c.fillStyle = '#121a2b'; c.font = `400 41px ${TEXT}`;
+    c.fillStyle = '#1b2440'; c.font = `400 41px ${TEXT}`;
     const ls = lines(c, body || '', w - 120), max = 13;
     ls.slice(0, max).forEach((l, i) => c.fillText(i === max - 1 && ls.length > max ? l.replace(/\s+\S*$/, '') + '…' : l, 60, 196 + i * 58));
-    c.fillStyle = '#5b6474'; c.font = `italic 400 34px ${TEXT}`; c.fillText('Click to read', 60, h - 78);
+    c.fillStyle = '#6b7286'; c.font = `italic 400 34px ${TEXT}`; c.fillText('Click to read', 60, h - 78);
   });
   const logoTex = () => tex(1024, 400, (c, w, h) => {
     const svg = document.querySelector('.mark svg'), p = svg && svg.querySelector('path');
-    c.fillStyle = '#e9edf3';
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f6d27a'); g.addColorStop(0.55, '#c8902f'); g.addColorStop(1, '#a8741f');
+    c.fillStyle = g;
     if (p) { const vb = svg.viewBox.baseVal, s = Math.min(w * 0.94 / vb.width, h * 0.94 / vb.height); c.translate((w - vb.width * s) / 2, (h - vb.height * s) / 2); c.scale(s, s); c.fill(new Path2D(p.getAttribute('d')), 'evenodd'); }
   });
-  const floorTex = (a, b) => tex(256, 256, c => { c.fillStyle = a; c.fillRect(0, 0, 256, 256); c.fillStyle = b; c.fillRect(0, 0, 128, 128); c.fillRect(128, 128, 128, 128); });
-  const wallCanvas = (colr, trim) => cv(64, 512, (c, w, h) => {
-    c.fillStyle = colr; c.fillRect(0, 0, w, h);
-    c.fillStyle = trim; c.fillRect(0, 0, w, 7);
-    c.fillStyle = shade(colr, 0.55); c.fillRect(0, h - 26, w, 26);
+  // floor: white marble with pale hexagon joints (one tile = 2.4m wide)
+  const HEX = 2.4, HEXH = HEX * Math.sqrt(3) / 3;
+  const hexTex = rep(tex(768, Math.round(768 * Math.sqrt(3) / 3), (c, w, h) => {
+    c.fillStyle = '#f7f4f1'; c.fillRect(0, 0, w, h); veins(c, w, h, 14, 0.12);
+    const s = w / 3; c.strokeStyle = 'rgba(150,205,200,.75)'; c.lineWidth = 3;
+    const hexAt = (cx, cy) => { c.beginPath(); for (let k = 0; k <= 6; k++) { const a = Math.PI / 3 * k; const x = cx + s * Math.cos(a), y = cy + s * Math.sin(a); k ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); };
+    for (let ix = -1; ix <= 3; ix++) for (let iy = -1; iy <= 2; iy++) hexAt(ix * 1.5 * s, iy * h + (ix & 1 ? h / 2 : 0));
+  }));
+  // walls: big marble panels with dark seams (one panel = 2.5m x full height)
+  const wallTex = rep(tex(512, 1024, (c, w, h) => {
+    c.fillStyle = '#f3f1f4'; c.fillRect(0, 0, w, h); veins(c, w, h, 18, 0.1);
+    c.fillStyle = '#2b2f3a'; c.fillRect(0, 0, 4, h); c.fillRect(0, h * 0.34, w, 4); c.fillRect(0, h * 0.68, w, 4);
+    c.fillStyle = '#dcd8de'; c.fillRect(0, h - 30, w, 30);
+  }));
+  const tileTex = rep(tex(256, 256, (c, w, h) => {                // pool tiles
+    c.fillStyle = '#22b8b4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#7fe8e0'; c.lineWidth = 4;
+    for (let k = 0; k <= 4; k++) { c.beginPath(); c.moveTo(k * 64, 0); c.lineTo(k * 64, h); c.moveTo(0, k * 64); c.lineTo(w, k * 64); c.stroke(); }
+  }));
+  const waterNormal = rep(new THREE.CanvasTexture(cv(256, 256, (c, w, h) => {
+    const hgt = (x, y) => Math.sin(x * 0.11) * Math.cos(y * 0.13) + 0.6 * Math.sin((x + y) * 0.21) + 0.4 * Math.cos((x * 0.7 - y) * 0.17);
+    const d = c.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = hgt(x + 1, y) - hgt(x - 1, y), dy = hgt(x, y + 1) - hgt(x, y - 1), i = (y * w + x) * 4;
+      d.data[i] = 128 + dx * 60; d.data[i + 1] = 128 + dy * 60; d.data[i + 2] = 255; d.data[i + 3] = 255;
+    }
+    c.putImageData(d, 0, 0);
+  })));
+  const leafTex = tex(128, 128, (c, w, h) => {                  // one ivy leaf
+    const g = c.createLinearGradient(0, h, w, 0); g.addColorStop(0, '#c9d6bd'); g.addColorStop(1, '#ffffff');
+    c.fillStyle = g; c.beginPath(); c.moveTo(w / 2, h * 0.04);
+    c.bezierCurveTo(w * 1.02, h * 0.28, w * 0.86, h * 0.86, w / 2, h * 0.98); c.bezierCurveTo(w * 0.14, h * 0.86, -w * 0.02, h * 0.28, w / 2, h * 0.04); c.fill();
+    c.strokeStyle = 'rgba(230,255,190,.55)'; c.lineWidth = 3; c.beginPath(); c.moveTo(w / 2, h * 0.1); c.lineTo(w / 2, h * 0.92); c.stroke();
   });
+  const frondTex = tex(128, 512, (c, w, h) => {                 // one palm frond: a stem with long leaflets either side
+    for (let i = 0; i < 40; i++) {
+      const t = i / 40, y = h * (0.03 + t * 0.95), len = w * 0.5 * Math.sin(Math.PI * (0.12 + t * 0.88)) * 0.98, wd = 9 - 4 * t;
+      c.fillStyle = `rgb(${40 + 50 * t},${105 + 55 * t},${30 + 12 * t})`;
+      for (const s of [-1, 1]) { c.beginPath(); c.moveTo(w / 2, y - wd * 0.5); c.quadraticCurveTo(w / 2 + s * len * 0.55, y - 6 - wd, w / 2 + s * len, y - 22 - 18 * t); c.quadraticCurveTo(w / 2 + s * len * 0.55, y - 6 + wd * 0.6, w / 2, y + wd * 0.5); c.fill(); }
+    }
+    c.strokeStyle = '#7d8a32'; c.lineWidth = 5; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, h); c.stroke();
+  });
+  const barkTex = rep(tex(64, 256, (c, w, h) => {
+    for (let y = 0; y < h; y += 16) { c.fillStyle = y % 32 ? '#8c7560' : '#97806a'; c.fillRect(0, y, w, 16); c.fillStyle = '#6a5646'; c.fillRect(0, y + 12, w, 4); }
+  }));
 
-  // ---------- build rooms
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1), planeGeo = new THREE.PlaneGeometry(1, 1);
-  const basic = c => new THREE.MeshBasicMaterial({ color: c });
-  const pickables = [], rooms = [], dividers = [], blocks = [];
-  function box(mat, w, h, d, x, y, z) { const m = new THREE.Mesh(boxGeo, mat); m.scale.set(w, h, d); m.position.set(x, y, z); scene.add(m); return m; }
-  function plane(mat, w, h, x, y, z, ry) { const m = new THREE.Mesh(planeGeo, mat); m.scale.set(w, h, 1); m.position.set(x, y, z); if (ry) m.rotation.y = ry; scene.add(m); return m; }
-  const lampMat = basic(0xfff4e0);
-  let cinema = null;
+  // ---------- materials
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  const M = {
+    floor: std({ map: hexTex, roughness: 0.4, envMapIntensity: 0.3 }),
+    wall: std({ map: wallTex, roughness: 0.6, envMapIntensity: 0.3 }),
+    marble: std({ color: 0xeeebf0, roughness: 0.55, envMapIntensity: 0.3 }),
+    path: std({ color: 0xe48c12, roughness: 0.55, envMapIntensity: 0.25 }),
+    gold: std({ color: 0xd08a1c, metalness: 1, roughness: 0.32, envMapIntensity: 0.85, emissive: 0x3a2200, emissiveIntensity: 0.4 }),
+    black: std({ color: 0x0b0c11, roughness: 0.3, envMapIntensity: 0.18 }),
+    tile: std({ map: tileTex, roughness: 0.3, envMapIntensity: 0.2 }),
+    water: std({ color: 0x17cfc5, emissive: 0x08756f, emissiveIntensity: 0.45, roughness: 0.22, metalness: 0, transparent: true, opacity: 0.9, envMapIntensity: 0.12, normalMap: waterNormal, normalScale: new THREE.Vector2(0.3, 0.3) }),
+    bark: std({ map: barkTex, roughness: 0.9, envMapIntensity: 0.2 }),
+    frond: std({ map: frondTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.2 }),
+    leaf: std({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.65, envMapIntensity: 0.2 }),
+    pot: std({ color: 0xe6e2e8, roughness: 0.45, envMapIntensity: 0.3 }),
+  };
+  const depthOf = map => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.45 });
+  const NEON = ['#ff4fd8', '#ffb547', '#7cf2ff', '#ff4fd8'];
+  const neonMat = hex => new THREE.MeshBasicMaterial({ color: hex, toneMapped: false });
 
-  let z = 0;
-  data.rooms.forEach((r, ri) => {
-    const wc = wallCanvas(r.color, r.trim);
-    const wallMat = (len, k) => { const t = pix(new THREE.CanvasTexture(wc)); t.wrapS = THREE.RepeatWrapping; t.repeat.x = Math.max(1, Math.round(len / H)); const m = new THREE.MeshBasicMaterial({ map: t }); if (k) m.color.setScalar(k); return m; };
-    const isCin = r.type === 'cinema';
-    // columns of pictures: two small ones stacked, or one big one
-    const cols = []; let pend = null;
-    (r.items || []).forEach(it => {
-      if (it.type !== 'img' || it.big) { pend = null; cols.push({ items: [it], w: it.big ? 2.5 : it.type === 'logo' ? 3.6 : 2.0 }); }
-      else if (pend) { pend.items.push(it); pend = null; }
-      else { pend = { items: [it], w: 1.75 }; cols.push(pend); }
+  // ---------- sky and light
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x7fb6f0) }, mid: { value: new THREE.Color(0xcfe3fb) }, low: { value: new THREE.Color(0xffd6ea) }, sun: { value: new THREE.Vector3(-0.45, 0.55, 0.7).normalize() } },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top, mid, low, sun; varying vec3 vDir; void main(){ float h = vDir.y; vec3 c = mix(low, mid, smoothstep(-0.02, 0.22, h)); c = mix(c, top, smoothstep(0.22, 0.85, h)); float s = max(dot(vDir, sun), 0.0); c += vec3(1.0,0.9,0.75) * (pow(s, 64.0) * 0.9 + pow(s, 6.0) * 0.18); gl_FragColor = vec4(c, 1.0); }',
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), skyMat);
+  scene.add(sky);
+  { // reflections for gold and water: a painted copy of the sky
+    const c = cv(512, 256, (x, w, h) => {
+      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7fb6f0'); g.addColorStop(0.3, '#bcd9fa'); g.addColorStop(0.47, '#ffd6ea'); g.addColorStop(0.5, '#f6e6ee'); g.addColorStop(1, '#efe6e0');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      const s = x.createRadialGradient(w * 0.18, h * 0.2, 0, w * 0.18, h * 0.2, 60); s.addColorStop(0, 'rgba(255,250,235,1)'); s.addColorStop(1, 'rgba(255,250,235,0)'); x.fillStyle = s; x.fillRect(0, 0, w, h);
     });
-    const side = [1.5, 1.5];
-    cols.forEach(c => { c.s = side[0] <= side[1] ? 0 : 1; c.off = side[c.s] + c.w / 2; side[c.s] += c.w; });
-    const D = isCin ? 15 : Math.max(8, Math.max(side[0], side[1]) + 1.5);
-    const z0 = z, z1 = z - D, zc = (z0 + z1) / 2;
-    const ft = floorTex(r.floor[0], r.floor[1]); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(W / 2, Math.round(D) / 2);
-    const fl = plane(new THREE.MeshBasicMaterial({ map: ft }), W, D, 0, 0, zc); fl.rotation.x = -Math.PI / 2;
-    const ce = plane(basic(shade(r.color, 0.32)), W, D, 0, H, zc); ce.rotation.x = Math.PI / 2;
-    box(wallMat(D), 0.3, H, D, -W / 2 - 0.15, H / 2, zc); box(wallMat(D), 0.3, H, D, W / 2 + 0.15, H / 2, zc);
-    if (!isCin) for (let lz = z0 - 2; lz > z1 + 1; lz -= 3.5) box(lampMat, 1.2, 0.08, 1.2, 0, H - 0.04, lz);
-    if (ri === 0) box(wallMat(W, 0.82), W, H, 0.3, 0, H / 2, z0 + 0.15);
-    const last = ri === data.rooms.length - 1;
-    if (last) box(wallMat(W, 0.82), W, H, 0.3, 0, H / 2, z1 - 0.15);
+    const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+  }
+  scene.add(new THREE.HemisphereLight(0xdcecff, 0xf2d6c4, 0.6));
+  const sun = new THREE.DirectionalLight(0xfff0db, 1.5);
+  sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 90 });
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  scene.add(sun, sun.target);
+  const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize().multiplyScalar(40);
+
+  // ---------- building helpers
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1), planeGeo = new THREE.PlaneGeometry(1, 1);
+  const basic = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  const pickables = [], rooms = [], dividers = [], blocks = [];
+  function box(mat, w, h, d, x, y, z, shadow = true) { const m = new THREE.Mesh(boxGeo, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; }
+  function plane(mat, w, h, x, y, z, ry) { const m = new THREE.Mesh(planeGeo, mat); m.scale.set(w, h, 1); m.position.set(x, y, z); if (ry) m.rotation.y = ry; scene.add(m); return m; }
+  // a flat rectangle whose texture is laid out in metres, so tiles line up everywhere
+  function rect(mat, x0, x1, z0, z1, y, tw = HEX, th = HEXH, up = true) {
+    const g = new THREE.PlaneGeometry(Math.abs(x1 - x0), Math.abs(z1 - z0));
+    const uv = g.attributes.uv, pos = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, ((x0 + x1) / 2 + pos.getX(i)) / tw, ((z0 + z1) / 2 - pos.getY(i)) / th);
+    const m = new THREE.Mesh(g, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); return m;
+  }
+  // a wall face: texture laid in 2.5m panels along its length
+  function face(len, hgt, x, y, z, ry, mat = M.wall) {
+    const g = new THREE.PlaneGeometry(len, hgt), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 2.5);
+    const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); return m;
+  }
+  const leaves = [];                                            // every leaf in the museum, drawn as one batch
+  const tmpO = new THREE.Object3D(), green = new THREE.Color();
+  function leaf(x, y, z, s, ry, rx, rz, tint) { tmpO.position.set(x, y, z); tmpO.rotation.set(rx, ry, rz); tmpO.scale.setScalar(s); tmpO.updateMatrix(); leaves.push([tmpO.matrix.clone(), tint]); }
+  function drape(x, z, nx, nz, len, width = 0.5) {               // ivy hanging from a wall top; (nx,nz) points away from the wall
+    const strands = Math.max(2, Math.round(width / 0.14));
+    for (let s = 0; s < strands; s++) {
+      const off = (s / (strands - 1) - 0.5) * width, L = len * (0.55 + rnd() * 0.45);
+      for (let d = 0; d < L; d += 0.055) {
+        const sway = Math.sin(d * 3 + s) * 0.05, px = x + (-nz) * (off + sway) + nx * (0.06 + rnd() * 0.08), pz = z + nx * (off + sway) + nz * (0.06 + rnd() * 0.08);
+        leaf(px, H - 0.05 - d, pz, 0.2 + rnd() * 0.12, Math.atan2(nx, nz) + (rnd() - 0.5) * 1.4, (rnd() - 0.5) * 0.9, (rnd() - 0.5) * 2.5, rnd());
+      }
+    }
+  }
+  function fringe(x0, z0, x1, z1, nx, nz, y = H + 0.32) {                      // a trail of leaves along a wall top
+    const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.12);
+    for (let i = 0; i < n; i++) { const t = i / n; if (rnd() < 0.25) continue; leaf(x0 + (x1 - x0) * t + nx * 0.1, y + rnd() * 0.12, z0 + (z1 - z0) * t + nz * 0.1, 0.18 + rnd() * 0.12, rnd() * 6.3, -0.4 - rnd() * 0.8, rnd() * 6.3, rnd()); }
+  }
+  function bush(x, z, r = 0.38) {                               // potted plant
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.55, r * 0.9, 16), M.pot); pot.position.set(x, r * 0.45, z); pot.castShadow = pot.receiveShadow = true; scene.add(pot);
+    for (let i = 0; i < 34; i++) { const a = rnd() * 6.3, e = rnd() * 1.2; leaf(x + Math.cos(a) * r * 0.8 * Math.cos(e), r * 0.9 + Math.sin(e) * r * 0.9, z + Math.sin(a) * r * 0.8 * Math.cos(e), 0.22 + rnd() * 0.1, a, -0.6 - rnd() * 0.6, rnd() * 6.3, 0.3 + rnd() * 0.7); }
+  }
+  const frondGeo = (() => {                                     // one frond: a strip that arcs down from the crown
+    const g = new THREE.PlaneGeometry(1, 1, 1, 12), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const t = p.getY(i) + 0.5, x = p.getX(i); p.setXYZ(i, x * 1.05, Math.sin(t * 1.4) * 0.9 - t * t * 1.5, t * 3.1 + Math.abs(x) * 0.25); }
+    g.computeVertexNormals(); return g;
+  })();
+  function palm(x, z, height, lean, dir, shadow = true) {
+    const base = new THREE.Vector3(x, 0, z), topP = new THREE.Vector3(x + Math.cos(dir) * lean, height, z + Math.sin(dir) * lean);
+    const curve = new THREE.CatmullRomCurve3([base, base.clone().lerp(topP, 0.45).add(new THREE.Vector3(Math.cos(dir) * lean * -0.2, 0, Math.sin(dir) * lean * -0.2)), topP]);
+    const tube = new THREE.TubeGeometry(curve, 24, 0.2, 8, false), p = tube.attributes.position, uv = tube.attributes.uv;
+    for (let i = 0; i < p.count; i++) {                         // taper towards the top
+      const t = uv.getX(i), c = curve.getPointAt(t), k = 1.3 - t * 0.55;
+      p.setXYZ(i, c.x + (p.getX(i) - c.x) * k, c.y + (p.getY(i) - c.y) * k, c.z + (p.getZ(i) - c.z) * k); uv.setXY(i, uv.getY(i), t * height / 2.5);
+    }
+    tube.computeVertexNormals();
+    const trunk = new THREE.Mesh(tube, M.bark); trunk.castShadow = shadow; trunk.receiveShadow = true; scene.add(trunk);
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const f = new THREE.Mesh(frondGeo, M.frond); f.position.copy(topP);
+      f.rotation.set(0, (i / n) * Math.PI * 2 + rnd() * 0.4, 0, 'YXZ'); f.rotateX(-0.15 + rnd() * 0.4); f.scale.setScalar(0.85 + rnd() * 0.3);
+      f.castShadow = shadow; f.customDepthMaterial = depthOf(frondTex); scene.add(f);
+    }
+  }
+
+  // ---------- hanging plan
+  // Every picture hangs at its real shape. Small ones stack two or three high, the walls are packed
+  // edge to edge, and each room is only as long as its pictures need.
+  const GAP = 0.62, END = 1.9, MIN_D = 8;
+  const aspectOf = it => it.type === 'logo' ? 2.56 : it.type === 'text' ? 1 : (it.w && it.h ? Math.min(2.2, Math.max(0.45, it.w / it.h)) : 1);
+  function plan(items) {
+    const imgs = items.filter(it => it.type === 'img');
+    const bigs = imgs.filter(it => it.big), smalls = imgs.filter(it => !it.big);
+    const grid = bigs.length > 4;
+    const nSmall = smalls.length + (grid ? bigs.length : 0);
+    const rows = grid ? 2 : nSmall > 26 ? 3 : 2;
+    const rowH = grid ? 1.45 : rows === 3 ? 0.92 : 1.2, rowGap = 0.3;
+    const cols = []; let stack = null;
+    for (const it of items) {
+      const single = it.type !== 'img' || (it.big && !grid);
+      if (single) {
+        stack = null;
+        const h = it.type === 'logo' ? 1.15 : it.type === 'text' ? 1.3 : 2.2;
+        cols.push({ items: [{ it, h, w: h * aspectOf(it) }], y: it.type === 'logo' ? 2.7 : it.type === 'text' ? 1.75 : 2.05 });
+      } else {
+        if (!stack || stack.items.length >= rows) { stack = { items: [] }; cols.push(stack); }
+        stack.items.push({ it, h: rowH, w: rowH * aspectOf(it) });
+      }
+    }
+    for (const c of cols) {
+      c.w = Math.max(...c.items.map(p => p.w));
+      if (c.y === undefined) {
+        const n = c.items.length, top = 2.15 + (rows * rowH + (rows - 1) * rowGap) / 2;
+        c.items.forEach((p, k) => { p.y = top - rowH / 2 - k * (rowH + rowGap); });
+        if (n < rows) { const shift = (rows - n) * (rowH + rowGap) / 2; c.items.forEach(p => { p.y -= shift; }); }
+      } else c.items.forEach(p => { p.y = c.y; });
+    }
+    const side = [END, END];
+    cols.forEach(c => { c.s = side[0] <= side[1] ? 0 : 1; c.off = side[c.s] + c.w / 2; side[c.s] += c.w + GAP; });
+    return { cols, len: Math.max(MIN_D, Math.max(side[0], side[1]) - GAP + END) };
+  }
+
+  let cinema = null, z = 0;
+  const outside = [];
+  data.rooms.forEach((r, ri) => {
+    const isCin = r.type === 'cinema';
+    const { cols, len } = plan(r.items || []);
+    const D = isCin ? 15 : len;
+    const z0 = z, z1 = z - D, zc = (z0 + z1) / 2, neon = neonMat(NEON[ri % NEON.length]);
+    const room = { ...r, z0, z1, i: ri, arts: [], loaded: false };
+
+    // floor, walkway and pools
+    if (isCin) rect(M.floor, -W / 2, W / 2, z0, z1, 0);
     else {
+      rect(M.floor, -W / 2, -POOL, z0, z1, 0); rect(M.floor, POOL, W / 2, z0, z1, 0);
+      rect(M.path, -PATH, PATH, z0, z1, 0.015, 2, 2);
+      box(M.marble, 0.14, 0.08, D, -PATH - 0.07, 0.04, zc, false); box(M.marble, 0.14, 0.08, D, PATH + 0.07, 0.04, zc, false);
+      const inner = D - 4.4, n = Math.max(1, Math.round(inner / 7)), cross = 1.8, seg = (inner - (n - 1) * cross) / n;
+      let zz = z0 - 2.2;
+      rect(M.floor, -POOL, -PATH, z0, zz, 0); rect(M.floor, PATH, POOL, z0, zz, 0);
+      for (let k = 0; k < n; k++) {
+        const za = zz, zb = zz - seg;
+        for (const sx of [-1, 1]) {
+          const xa = sx * PATH, xb = sx * POOL, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), pw = x1 - x0, pc = (x0 + x1) / 2;
+          rect(M.tile, x0, x1, za, zb, -0.65, 0.9, 0.9);
+          for (const [w, d, px, pz, ry] of [[pw, 0.65, pc, za, Math.PI], [pw, 0.65, pc, zb, 0], [seg, 0.65, x0, (za + zb) / 2, Math.PI / 2], [seg, 0.65, x1, (za + zb) / 2, -Math.PI / 2]]) {
+            const m = new THREE.Mesh(planeGeo, M.tile); m.scale.set(w, d, 1); m.position.set(px, -0.325, pz); m.rotation.y = ry; m.receiveShadow = true; scene.add(m);
+          }
+          const water = new THREE.Mesh(planeGeo, M.water); water.scale.set(pw, seg, 1); water.rotation.x = -Math.PI / 2; water.position.set(pc, -0.1, (za + zb) / 2); water.receiveShadow = true; scene.add(water);
+          box(M.marble, pw + 0.2, 0.06, 0.2, pc, 0.03, za, false); box(M.marble, pw + 0.2, 0.06, 0.2, pc, 0.03, zb, false);
+          blocks.push({ x0: x0 - 0.25, x1: x1 + 0.25, z0: zb - 0.25, z1: za + 0.25 });
+          for (let bz = za - 1.2; bz > zb + 0.8; bz -= 2.6) bush(sx * (PATH - 0.38), bz, 0.3);
+        }
+        zz = zb;
+        const ze = k === n - 1 ? z1 : zz - cross;
+        rect(M.floor, -POOL, -PATH, zz, ze, 0); rect(M.floor, PATH, POOL, zz, ze, 0);
+        zz = ze;
+      }
+    }
+
+    // side walls with a stepped crown, gold trim and a neon line
+    for (const sx of [-1, 1]) {
+      face(D, H, sx * W / 2, H / 2, zc, -sx * Math.PI / 2);
+      box(M.marble, 0.6, H, D, sx * (W / 2 + 0.31), H / 2, zc);
+      box(M.marble, 0.95, 0.32, D, sx * (W / 2 - 0.05), H + 0.16, zc);
+      box(M.marble, 0.6, 0.3, D, sx * (W / 2 + 0.12), H + 0.47, zc);
+      box(M.marble, 0.3, 0.28, D, sx * (W / 2 + 0.3), H + 0.76, zc);
+      box(M.gold, 0.06, 0.08, D, sx * (W / 2 - 0.53), H - 0.02, zc, false);
+      box(neon, 0.03, 0.03, D, sx * (W / 2 - 0.02), 0.22, zc, false);
+      fringe(sx * (W / 2 - 0.42), z0, sx * (W / 2 - 0.42), z1, -sx, 0);
+    }
+    const endWall = (zw, facing) => {
+      face(W, H, 0, H / 2, zw, facing > 0 ? 0 : Math.PI); box(M.marble, W + 1.2, H + 0.9, 0.6, 0, (H + 0.9) / 2, zw - facing * 0.31);
+      box(M.gold, W, 0.08, 0.06, 0, H - 0.02, zw + facing * 0.03, false);
+    };
+    if (ri === 0) endWall(z0, -1);
+    if (ri === data.rooms.length - 1) endWall(z1, 1);
+    else {                                                        // doorway with a stepped lintel, gold frame and neon edge
       const sw = (W - DOOR) / 2;
-      box(wallMat(sw, 0.82), sw, H, 0.3, -(DOOR / 2 + sw / 2), H / 2, z1); box(wallMat(sw, 0.82), sw, H, 0.3, DOOR / 2 + sw / 2, H / 2, z1);
-      box(basic(shade(r.color, 0.7)), DOOR, H - DOOR_H, 0.3, 0, DOOR_H + (H - DOOR_H) / 2, z1);
+      for (const sx of [-1, 1]) {
+        face(sw, H, sx * (DOOR / 2 + sw / 2), H / 2, z1 + 0.31, 0); face(sw, H, sx * (DOOR / 2 + sw / 2), H / 2, z1 - 0.31, Math.PI);
+        box(M.marble, sw, H + 0.6, 0.6, sx * (DOOR / 2 + sw / 2), (H + 0.6) / 2, z1);
+        box(M.gold, 0.12, DOOR_H, 0.7, sx * (DOOR / 2 + 0.06), DOOR_H / 2, z1, false);
+        for (const fz of [-0.37, 0.37]) box(neon, 0.05, DOOR_H, 0.04, sx * (DOOR / 2 - 0.02), DOOR_H / 2, z1 + fz, false);
+      }
+      box(M.marble, DOOR + 0.2, H + 0.6 - DOOR_H, 0.6, 0, DOOR_H + (H + 0.6 - DOOR_H) / 2, z1);
+      box(M.marble, DOOR + 2.4, 0.4, 1.0, 0, H + 0.8, z1); box(M.marble, DOOR + 1.2, 0.4, 0.8, 0, H + 1.2, z1);
+      box(M.gold, DOOR + 0.24, 0.12, 0.7, 0, DOOR_H + 0.06, z1, false);
       const nx = data.rooms[ri + 1];
-      plane(new THREE.MeshBasicMaterial({ map: signTex(nx.name, nx.years, nx.trim), transparent: true }), 4.4, 1.1, 0, DOOR_H + (H - DOOR_H) / 2, z1 + 0.16);
+      const sign = plane(new THREE.MeshBasicMaterial({ map: signTex(nx.name, nx.years, NEON[(ri + 1) % NEON.length]), transparent: true, toneMapped: false }), 4.2, 1.05, 0, DOOR_H + (H - DOOR_H) / 2 + 0.05, z1 + 0.32);
+      void sign;
+      drape(-DOOR / 2 - 0.5, z1 + 0.32, 0, 1, 1.6, 0.6); drape(DOOR / 2 + 0.5, z1 + 0.32, 0, 1, 1.2, 0.5);
+      fringe(-W / 2, z1, W / 2, z1, 0, 1, H + 0.62);
       dividers.push(z1);
     }
-    const room = { ...r, z0, z1, i: ri, arts: [], loaded: false };
-    const frameMat = basic(0x0a0d14), backMat = basic(0x0a0d14);
-    cols.forEach(c => c.items.forEach((it, k) => {
-      const pair = c.items.length === 2, hgt = it.big ? 2.3 : it.type === 'text' ? 1.4 : pair ? 1.25 : 1.4;
-      const y = it.big ? 2.0 : pair ? (k ? 1.3 : 2.85) : 1.85;
-      const g = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: it.type === 'img' ? shade(r.color, 0.6) : 0xffffff });
-      const pic = new THREE.Mesh(planeGeo, mat), fr = new THREE.Mesh(boxGeo, frameMat), bk = new THREE.Mesh(boxGeo, backMat);
-      pic.position.z = 0.07; g.add(bk, fr, pic);
-      const setSize = aspect => { let h = hgt, w = h * aspect; const mw = c.w - 0.35; if (w > mw) { w = mw; h = w / aspect; } pic.scale.set(w, h, 1); fr.scale.set(w + 0.16, h + 0.16, 0.1); bk.scale.set(w + 0.3, h + 0.3, 0.06); };
-      setSize(it.type === 'logo' ? 2.56 : 1);
-      g.position.set(c.s ? W / 2 - 0.01 : -W / 2 + 0.01, y, z0 - c.off); g.rotation.y = c.s ? -Math.PI / 2 : Math.PI / 2;
+
+    // palms in the corners, and taller ones beyond the walls
+    if (!isCin) {
+      for (const [px, pz, dir] of [[-W / 2 + 0.9, z0 - 0.95, -0.6], [W / 2 - 0.9, z1 + 0.95, 2.4]]) {
+        box(M.marble, 1.2, 0.55, 1.2, px, 0.275, pz); box(M.gold, 1.24, 0.06, 1.24, px, 0.56, pz, false);
+        palm(px, pz, 7 + rnd() * 2, 1.2 + rnd() * 0.8, dir + Math.PI);
+        blocks.push({ x0: px - 0.85, x1: px + 0.85, z0: pz - 0.85, z1: pz + 0.85 });
+      }
+    }
+    for (let oz = z0 - 3; oz > z1; oz -= 8 + rnd() * 4) for (const sx of [-1, 1]) outside.push([sx * (W / 2 + 2.5 + rnd() * 4), oz - rnd() * 3]);
+
+    // pictures: gold frames on the marble
+    cols.forEach(c => c.items.forEach(p => {
+      const it = p.it, g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: it.type === 'img' ? 0xd9d4de : 0xffffff, toneMapped: false });
+      const pic = new THREE.Mesh(planeGeo, mat), fr = new THREE.Mesh(boxGeo, M.gold), inset = new THREE.Mesh(boxGeo, M.black);
+      pic.position.z = 0.1; g.add(fr, inset, pic); fr.castShadow = true; inset.geometry = planeGeo;
+      const border = p.h < 1.1 ? 0.09 : 0.14;
+      const setSize = aspect => { let h = p.h, w = h * aspect; if (w > c.w) { w = c.w; h = w / aspect; } pic.scale.set(w, h, 1); fr.scale.set(w + border * 2, h + border * 2, 0.12); fr.position.z = 0.03; inset.scale.set(w + 0.05, h + 0.05, 1); inset.position.z = 0.095; };
+      setSize(p.w / p.h);
+      g.position.set(c.s ? W / 2 - 0.02 : -W / 2 + 0.02, p.y, z0 - c.off); g.rotation.y = c.s ? -Math.PI / 2 : Math.PI / 2;
       scene.add(g);
-      if (it.type === 'logo') { fr.visible = bk.visible = false; mat.map = logoTex(); mat.transparent = true; mat.needsUpdate = true; return; }
+      if (it.type === 'logo') { fr.visible = inset.visible = false; mat.map = logoTex(); mat.transparent = true; mat.needsUpdate = true; return; }
       pic.userData.item = it; pickables.push(pic);
-      if (it.type === 'text') { mat.map = plaqueTex(it.title, r.trim, it.sub); mat.needsUpdate = true; }
-      else room.arts.push({ it, mat, setSize });
+      if (it.type === 'text') { mat.map = plaqueTex(it.title, NEON[ri % NEON.length], it.sub); mat.needsUpdate = true; }
+      else room.arts.push({ it, mat, setSize, g, pic, known: !!(it.w && it.h) });
     }));
+    // ivy in the gaps between pictures
+    for (const sx of [0, 1]) {
+      const list = cols.filter(c => c.s === sx).sort((a, b) => a.off - b.off);
+      list.forEach((c, k) => { if (k % 2 === 0) { const gz = z0 - (c.off + c.w / 2 + GAP / 2); if (gz > z1 + 1) drape(sx ? W / 2 - 0.01 : -W / 2 + 0.01, gz, sx ? -1 : 1, 0, 0.6 + rnd() * 0.9, 0.28); } });
+    }
+
     if (isCin) {
       const sw = 7.6, sh = sw * 9 / 16, sy = 2.3;
-      box(basic(r.trim), sw + 0.3, sh + 0.3, 0.1, 0, sy, z1 + 0.06);
+      box(M.gold, sw + 0.4, sh + 0.4, 0.14, 0, sy, z1 + 0.08);
+      box(neon, sw + 0.7, 0.05, 0.05, 0, sy + sh / 2 + 0.32, z1 + 0.12, false); box(neon, sw + 0.7, 0.05, 0.05, 0, sy - sh / 2 - 0.32, z1 + 0.12, false);
       const st = tex(1280, 720, (c, w, h) => {
-        c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, w, h);
-        c.fillStyle = '#121a2b'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = '#fbf7f0'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#1b2440'; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.font = `900 210px ${DISPLAY}`; c.fillText('saz cinema', w / 2, 300, w - 80);
-        c.font = `400 52px ${TEXT}`; c.fillText('Take a seat to watch', w / 2, 480);
+        c.font = `italic 400 52px ${TEXT}`; c.fillText('Take a seat to watch', w / 2, 480);
       });
-      const screen = plane(new THREE.MeshBasicMaterial({ map: st }), sw, sh, 0, sy, z1 + 0.12);
+      const screen = plane(new THREE.MeshBasicMaterial({ map: st, toneMapped: false }), sw, sh, 0, sy, z1 + 0.16);
       const sit = { type: 'seat', title: 'Cinema' }; screen.userData.item = sit; pickables.push(screen);
-      const seatMat = basic(0x6e0f22), seatBack = basic(0x4f0a18), arm = basic(0x1c1426);
+      const seatMat = std({ color: 0xb8124f, roughness: 0.85, envMapIntensity: 0.2 }), seatBack = std({ color: 0x930c3e, roughness: 0.85, envMapIntensity: 0.2 });
       const rowsZ = [z1 + 6.6, z1 + 8.3, z1 + 10];
       rowsZ.forEach(rz => { for (let i = -2; i <= 2; i++) {
         const x = i * 1.15;
         const a = box(seatMat, 0.9, 0.5, 0.8, x, 0.25, rz), b = box(seatBack, 0.9, 1.05, 0.2, x, 0.72, rz + 0.5);
-        box(arm, 0.14, 0.7, 0.8, x - 0.52, 0.35, rz); if (i === 2) box(arm, 0.14, 0.7, 0.8, x + 0.52, 0.35, rz);
+        box(M.gold, 0.12, 0.7, 0.8, x - 0.52, 0.35, rz); if (i === 2) box(M.gold, 0.12, 0.7, 0.8, x + 0.52, 0.35, rz);
         a.userData.item = b.userData.item = sit; pickables.push(a, b);
       } });
-      for (let lz = z1 + 2; lz < z0 - 1; lz += 2) { box(basic(r.trim), 0.16, 0.06, 0.5, -W / 2 + 0.5, 0.03, lz); box(basic(r.trim), 0.16, 0.06, 0.5, W / 2 - 0.5, 0.03, lz); }
       blocks.push({ x0: -3.4, x1: 3.4, z0: rowsZ[0] - 0.9, z1: rowsZ[2] + 1.1 });
-      cinema = { i: ri, seat: { x: 0, z: rowsZ[0] - 0.1 }, screenZ: z1 + 0.12, sw, sh, sy };
+      // a marble canopy on black columns shades the seats, with ivy over the edges
+      box(M.marble, W - 1, 0.45, 8.6, 0, H + 0.1, z1 + 8.4);
+      for (const [gw, gd, gx, gz] of [[W - 0.9, 0.08, 0, z1 + 4.08], [W - 0.9, 0.08, 0, z1 + 12.72], [0.08, 8.7, -(W - 1) / 2 - 0.04, z1 + 8.4], [0.08, 8.7, (W - 1) / 2 + 0.04, z1 + 8.4]]) box(M.gold, gw, 0.14, gd, gx, H + 0.1, gz, false);
+      for (const cx of [-5.4, 5.4]) for (const cz of [z1 + 4.6, z1 + 12.2]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, H, 20), M.black); col.position.set(cx, H / 2, cz); col.castShadow = true; scene.add(col); blocks.push({ x0: cx - 0.45, x1: cx + 0.45, z0: cz - 0.45, z1: cz + 0.45 }); }
+      for (let dx = -5.5; dx <= 5.5; dx += 1.4) drape(dx, z1 + 12.75, 0, 1, 0.5 + rnd() * 1.2, 0.45);
+      for (const [bx, bz] of [[-5.6, z0 - 1.2], [5.6, z0 - 1.2], [-5.6, z1 + 2], [5.6, z1 + 2]]) bush(bx, bz, 0.42);
+      cinema = { i: ri, seat: { x: 0, z: rowsZ[0] - 0.1 }, screenZ: z1 + 0.16, sw, sh, sy };
     }
     rooms.push(room); z = z1;
   });
   const zEnd = z;
+  outside.forEach(([x, oz]) => palm(x, oz, 9 + rnd() * 4, 1 + rnd() * 1.5, rnd() * 6.3, false));
+  { // the sea of marble beyond the walls
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), std({ color: 0xf4ece8, roughness: 0.9 })); g.rotation.x = -Math.PI / 2; g.position.set(0, -0.9, zEnd / 2); scene.add(g);
+  }
+  { // all the leaves in one draw call
+    const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), M.leaf, leaves.length);
+    leaves.forEach(([m, t], i) => { inst.setMatrixAt(i, m); green.setHSL(0.25 + t * 0.06, 0.6 + t * 0.2, 0.2 + t * 0.16); inst.setColorAt(i, green); });
+    inst.castShadow = true; inst.receiveShadow = true; inst.customDepthMaterial = depthOf(leafTex); scene.add(inst);
+  }
 
   // ---------- lazy pictures
   const loader = new THREE.TextureLoader();
   function loadRoom(room) {
     if (!room || room.loaded) return; room.loaded = true;
-    room.arts.forEach(a => loader.load(a.it.src, t => { pix(t); a.mat.map = t; a.mat.color.set(0xffffff); a.mat.needsUpdate = true; a.setSize(t.image.width / t.image.height); }, undefined, () => {}));
+    room.arts.forEach(a => loader.load(a.it.src, t => {
+      pix(t); a.mat.map = t; a.mat.color.set(0xffffff); a.mat.needsUpdate = true;
+      if (!a.known) a.setSize(t.image.width / t.image.height);
+    }, undefined, () => {                                       // a picture that has gone missing comes off the wall
+      a.g.visible = false; const k = pickables.indexOf(a.pic); if (k > -1) pickables.splice(k, 1);
+    }));
   }
 
   // ---------- player
@@ -304,6 +579,8 @@ const initMuseum = () => {
     camera.position.set(me.x, me.y, me.z); camera.rotation.y = me.yaw; camera.rotation.x = me.pitch;
     if (camera.fov !== me.fov) { camera.fov = me.fov; }
     camera.updateProjectionMatrix();
+    sun.position.set(me.x + SUN.x, SUN.y, me.z + SUN.z); sun.target.position.set(me.x, 0, me.z - 6);
+    waterNormal.offset.set(now * 0.00002, now * 0.000035);
     renderer.render(scene, camera);
   }
   loadRoom(rooms[0]); loadRoom(rooms[1]);
@@ -312,7 +589,8 @@ const initMuseum = () => {
   window.__museum = { me, rooms, openPanel, pickables, sit, stand, cinema };
 };
 (() => {
-  const go = () => { try { initMuseum(); } catch (e) { console.error(e); } };
+  const go = gallery => { try { initMuseum(gallery); } catch (e) { console.error(e); } };
   const fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('900 40px "Big Shoulders Display"'), document.fonts.load('400 40px Newsreader'), document.fonts.load('italic 400 40px Newsreader')]) : Promise.resolve();
-  Promise.race([fonts, new Promise(r => setTimeout(r, 2200))]).then(go, go);
+  const gallery = fetch('assets/data/gallery.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  Promise.all([Promise.race([fonts, new Promise(r => setTimeout(r, 2200))]).catch(() => {}), Promise.race([gallery, new Promise(r => setTimeout(() => r(null), 4000))])]).then(([, g]) => go(g));
 })();
