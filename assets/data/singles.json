@@ -1,0 +1,293 @@
+{
+ "note": "Singles gathered from both SAZ Spotify profiles. Edit this list, then run: python3 tools/build-singles.py .",
+ "singles": [
+  {
+   "title": "still working",
+   "slug": "still-working",
+   "spotify": "5QdqkNoSLszVsiIMZm6KFN",
+   "date": "2023-05-19",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b27380bcec5e561ff393b91cdfa5"
+  },
+  {
+   "title": "big dreams",
+   "slug": "big-dreams",
+   "spotify": "000gbeIn7cpl81YPvXXRQ7",
+   "date": "2023-05-12",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273fdd080478461176ac72dadd1"
+  },
+  {
+   "title": "Moonlight",
+   "slug": "moonlight",
+   "spotify": "14IDSWp76mt9nwly5tvP4k",
+   "date": "2022-10-19",
+   "with": [
+    "The Kaleidoscopes"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273d2f3a725073ea91d1f713432"
+  },
+  {
+   "title": "Feel The Vibe",
+   "slug": "feel-the-vibe",
+   "spotify": "21h0g3mI4E9U3mwzGGaRKz",
+   "date": "2022-10-07",
+   "with": [
+    "AirBorn Gav"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273a1046b654f50194192bebdbf"
+  },
+  {
+   "title": "Born Alone (Die Alone)",
+   "slug": "born-alone-die-alone",
+   "spotify": "4CSS9Tfgf5reYT6NqQ81Ya",
+   "date": "2022-05-06",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273aa23abfec574713e5f9ab8fc"
+  },
+  {
+   "title": "Free Now!",
+   "slug": "free-now",
+   "spotify": "3IC5ZfZ06wXgjtRKNy4ilI",
+   "date": "2022-04-22",
+   "with": [
+    "Liphe"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2737f54b4cec12f16bf3b4ed0d2"
+  },
+  {
+   "title": "The Race!",
+   "slug": "the-race",
+   "spotify": "36MwTd38rjrw0KSrXPIOfg",
+   "date": "2022-04-01",
+   "with": [
+    "Liphe"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2733bc075b33a8524253d4057ef"
+  },
+  {
+   "title": "Stay Afloat",
+   "slug": "stay-afloat",
+   "spotify": "4MAZamjQhczAiC3foiiMG5",
+   "date": "2022-02-25",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2736c3697f8f69ae83017e400a8"
+  },
+  {
+   "title": "Several Days",
+   "slug": "several-days",
+   "spotify": "3LnQvVAOrGBooVlnffOTsq",
+   "date": "2021-12-22",
+   "with": [
+    "Telana"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273009a6d2e10ad552f5f386ef7"
+  },
+  {
+   "title": "Falling",
+   "slug": "falling",
+   "spotify": "58Em3Yh0EOZQxONSXpJEog",
+   "date": "2021-06-25",
+   "with": [
+    "Joe James"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2737662b1acf6d9053c4460d310"
+  },
+  {
+   "title": "All I Need",
+   "slug": "all-i-need",
+   "spotify": "5HPpr0AyiJYfXO8GImwgZR",
+   "date": "2021-04-01",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273d4b642e73d3a29eb0a658c8f"
+  },
+  {
+   "title": "5KG",
+   "slug": "5kg",
+   "spotify": "1NPDEQVhnmwbmugZrfimy1",
+   "date": "2021-02-12",
+   "with": [
+    "Charlie T"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2734da5b80e5938babc35e60707"
+  },
+  {
+   "title": "Liven Up! (Moving On)",
+   "slug": "liven-up-moving-on",
+   "spotify": "7FCLT3sEUoI8GRUGrpiXvw",
+   "date": "2021-02-04",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273e37a55ebe040fb8bde9098e7"
+  },
+  {
+   "title": "Heaven Pt. II",
+   "slug": "heaven-pt-ii",
+   "spotify": "1dZJ55vD7mlcozu2u0FJki",
+   "date": "2020-12-28",
+   "with": [
+    "Joe James"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273c1d0439cff94b64b90242f5c"
+  },
+  {
+   "title": "Just a Phase",
+   "slug": "just-a-phase",
+   "spotify": "1y8b4jp4lDG5CNznj5Zafk",
+   "date": "2020-04-03",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2734be8e0ab3aaf12a3f2ba7d94"
+  },
+  {
+   "title": "Sweetboy Famous Ting",
+   "slug": "sweetboy-famous-ting",
+   "spotify": "7HXdMsNJE3pujqOvfWfmQH",
+   "date": "2018-09-24",
+   "with": [
+    "JPM",
+    "Joe James"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273f8e83cdf85fc2d1e987d70fe"
+  },
+  {
+   "title": "Heaven",
+   "slug": "heaven",
+   "spotify": "0dZSBy73r1koyfdXb6iSAu",
+   "date": "2018-08-24",
+   "with": [
+    "Joe James"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2738b1f62c6d01b0d7b12b051f0"
+  },
+  {
+   "title": "Meet Me In Paris",
+   "slug": "meet-me-in-paris",
+   "spotify": "2zutgFlEWOyRGaqaWWceT9",
+   "date": "2018-02-01",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2737173295aa84d1d2b8e17bf78"
+  },
+  {
+   "title": "22 Reasons",
+   "slug": "22-reasons",
+   "spotify": "0rsK89FX39c4XFN7sghs0E",
+   "date": "2017-11-06",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273b297b96dd91f13495957a972"
+  },
+  {
+   "title": "Scum",
+   "slug": "scum",
+   "spotify": "1N3VZ6bviXNAUssvUPEa0r",
+   "date": "2017-08-07",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2739a6ae12dd7cd8afa35372a89"
+  },
+  {
+   "title": "Call Back",
+   "slug": "call-back",
+   "spotify": "6uBHYQ43tF4lB2HergySmH",
+   "date": "2016-10-05",
+   "with": [
+    "AirBorn Gav"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273c396b962e251ef80aef5e429"
+  },
+  {
+   "title": "Let Me Know",
+   "slug": "let-me-know",
+   "spotify": "6YUSFj8MHB6vLjvOSIwzYI",
+   "date": "2016-02-14",
+   "with": [
+    "Joe James"
+   ],
+   "profile": "SAZ (UK)",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273ff9294f9fc3f42a179ff9535"
+  },
+  {
+   "title": "Faust",
+   "slug": "faust",
+   "spotify": "046QsVktGMEzf1MZ5gKn3Z",
+   "date": "2015-12-15",
+   "with": [],
+   "profile": "SAZ (UK)",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2736edf9ec15238f0a0ef5db109"
+  },
+  {
+   "title": "Raw",
+   "slug": "raw",
+   "spotify": "4EEfMJ69WUegY81F1i5xYh",
+   "date": "2015-11-15",
+   "with": [],
+   "profile": "SAZ (UK)",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273e7f5c3615ebd95266b4341fb"
+  },
+  {
+   "title": "Sydney",
+   "slug": "sydney",
+   "spotify": "3agLQ38eaYE0ZPbGjMT1qT",
+   "date": "2015-09-25",
+   "with": [],
+   "profile": "SAZ (UK)",
+   "cover": "https://i.scdn.co/image/ab67616d0000b2736c60a31822702a6a6ce51098"
+  },
+  {
+   "title": "Youth/Growing Up",
+   "slug": "youth-growing-up",
+   "spotify": "5pZl2bQnIW1gkEsETIYewA",
+   "date": "2015-07-10",
+   "with": [
+    "Kojey Radical"
+   ],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273dbb40c50860286b579db4fd0"
+  },
+  {
+   "title": "Take Care",
+   "slug": "take-care",
+   "spotify": "5cyLhrCqxQr2U7Ysco6SF5",
+   "date": "2015-02-06",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273909ceced5c096feaeaae3093"
+  },
+  {
+   "title": "Rasp (Only One)",
+   "slug": "rasp-only-one",
+   "spotify": "1J5EoaYcatahvv5oEydS3P",
+   "date": "2015-01-01",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b273f5db1a944cd9e7d119993fe6"
+  },
+  {
+   "title": "Alarms",
+   "slug": "alarms",
+   "spotify": "2UbEKTldB3YmbcqLhf1jCT",
+   "date": "2014-10-07",
+   "with": [],
+   "profile": "SAZ",
+   "cover": "https://i.scdn.co/image/ab67616d0000b27351d802b719a96400f9b8e17d"
+  }
+ ]
+}

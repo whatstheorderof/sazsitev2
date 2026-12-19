@@ -81,6 +81,7 @@ main = f'''<main id="main" class="lk">
     <h2 class="lk-h" id="lk-listen">Listen everywhere</h2>
     <ul class="lk-list">
       {link("https://open.spotify.com/artist/1miLoQHAfdKHOppL0wvqCv", "Spotify", "Follow SAZ", "spotify")}
+      {link("https://open.spotify.com/artist/5Ygsd7VARMovUQsKY1inMb", "Spotify, SAZ (UK)", "Chances, Journey, Dive and the 2015 singles", "spotify")}
       {link("https://music.apple.com/gb/artist/saz/326768158", "Apple Music", "The catalogue, 2012 to 2022", "applemusic")}
       {link("https://music.apple.com/tz/artist/saz/1848980470", "Apple Music", "New releases from 2025", "applemusic")}
       {link("https://soundcloud.com/sazmusic", "SoundCloud", "The early albums and rarities", "soundcloud")}
@@ -92,6 +93,7 @@ main = f'''<main id="main" class="lk">
   <section class="lk-sec" aria-labelledby="lk-site">
     <h2 class="lk-h" id="lk-site">On the site</h2>
     <ul class="lk-list">
+      {link("albums.html#singles", "All the singles", "Every single and feature, from both Spotify profiles, in one place", ext=False)}
       {link("museum.html", "The SAZ museum", "Walk through the eras, with a cinema and listening booths", ext=False)}
       {link("store.html", "Buy instrumentals", "Beats and instrumentals, ready to license", ext=False)}
       {link("watch.html", "Watch", "Every music video and live session", ext=False)}
@@ -104,8 +106,6 @@ main = f'''<main id="main" class="lk">
     <h2 class="lk-h" id="lk-more">More</h2>
     <ul class="lk-list">
       {link("https://www.twitch.tv/deathbyleisure", "Twitch", "Live streams", "twitch")}
-      {link("https://open.spotify.com/search/SAZ%20still%20working", "still working", "Single", "spotify")}
-      {link("https://open.spotify.com/search/SAZ%20big%20dreams", "big dreams", "Single", "spotify")}
       {link("contact.html", "Get in touch", "Bookings, features and collaborations", "email", ext=False)}
     </ul>
   </section>

@@ -614,3 +614,23 @@ body.has-player .foot { padding-bottom: 260px; }
 .lk-foot { margin: 3rem 0 0; text-align: center; color: var(--dim); font-size: .92rem; }
 .lk-foot a { color: var(--fog); }
 .lk-toast { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); background: var(--amber); color: var(--amber-ink); padding: .55rem 1.1rem; border-radius: 99px; font-size: .95rem; z-index: 300; }
+
+.m-player-src { grid-column: 1 / -1; display: flex; gap: .3rem; padding: .2rem; margin: -.1rem 0 .3rem; border-radius: 99px; background: rgba(255,255,255,.06); overflow-x: auto; scrollbar-width: none; }
+.m-player-src[hidden] { display: none; }
+.m-player-src button { flex: 1 0 auto; background: none; border: 0; border-radius: 99px; color: #c3cbd9; font: inherit; font-size: .88rem; padding: .38rem .8rem; cursor: pointer; white-space: nowrap; }
+.m-player-src button:hover { color: #f2b880; }
+.m-player-src button[aria-selected="true"] { background: #f2b880; color: #24150a; }
+
+/* singles (Albums page) */
+.lede-jump { white-space: nowrap; }
+.singles-head { margin-top: clamp(2rem, 6vw, 5rem); border-top: 1px solid var(--night-3); scroll-margin-top: 80px; }
+.singles { padding: 0 var(--gut) clamp(3rem, 6vw, 5rem); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: clamp(1.4rem, 3vw, 2.4rem) clamp(1rem, 2.4vw, 2rem); }
+.single { display: flex; flex-direction: column; gap: .9rem; scroll-margin-top: 90px; min-width: 0; }
+.single-art img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: var(--r); background: var(--night-3); }
+.single .album-year { margin: 0; }
+.single .h-m { margin: .25rem 0 .2rem; overflow-wrap: anywhere; }
+.single-with { margin: 0; opacity: .72; font-size: .95rem; }
+.single .album-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: .7rem 0 0; }
+.single .album-actions .btn { padding: .5rem .85rem; font-size: .85rem; }
+.single .embed-slot iframe { display: block; width: 100%; margin-top: .7rem; border: 0; border-radius: 12px; }
+.single:target .single-art img { outline: 3px solid var(--accent, #f2b880); outline-offset: 4px; }

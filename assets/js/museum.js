@@ -131,6 +131,17 @@ const initMuseum = (gallery) => {
     leaf: std({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.65, envMapIntensity: 0.2 }),
     pot: std({ color: 0xe6e2e8, roughness: 0.45, envMapIntensity: 0.3 }),
   };
+  // floors: each gallery room has its own stone, laid in metres (the cinema keeps the white hexagons)
+  const FLOORS = [
+    { src: 'assets/img/museum/floor-zellige.jpg', w: 1.8, h: 1.8, rough: 0.3 },     // The SAZ Project: pink zellige
+    { src: 'assets/img/museum/floor-honed.jpg', w: 1.2, h: 2.4, rough: 0.5 },       // SAZ the band: honed Calacatta Verde
+    { src: 'assets/img/museum/floor-fluted.jpg', w: 1.5, h: 3.08, rough: 0.45 },    // Discography: fluted Calacatta Verde
+  ];
+  const floorMats = FLOORS.map(f => {
+    const m = std({ color: 0xefe9e4, roughness: f.rough, envMapIntensity: 0.3 });
+    new THREE.TextureLoader().load(f.src, t => { pix(t); rep(t); m.map = t; m.color.set(0xffffff); m.needsUpdate = true; });
+    return { m, w: f.w, h: f.h };
+  });
   const depthOf = map => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.45 });
   const NEON = ['#ff4fd8', '#ffb547', '#7cf2ff', '#ff4fd8'];
   const neonMat = hex => new THREE.MeshBasicMaterial({ color: hex, toneMapped: false });
@@ -344,17 +355,20 @@ const initMuseum = (gallery) => {
     const D = isCin ? 15 : len;
     const z0 = z, z1 = z - D, zc = (z0 + z1) / 2, neon = neonMat(NEON[ri % NEON.length]);
     const room = { ...r, z0, z1, i: ri, arts: [], covers: [], loaded: false };
-    const listens = (r.items || []).filter(it => it.listen);
+    const fl = isCin ? { m: M.floor, w: HEX, h: HEXH } : floorMats[ri % floorMats.length];
+    // an album's streaming sources (older data had a single 'listen' player)
+    const sourcesOf = it => it.sources && it.sources.length ? it.sources : it.listen ? [{ k: it.listen.type, src: it.listen.src, h: it.listen.h }] : [];
+    const listens = (r.items || []).filter(it => sourcesOf(it).length);
 
     // floor, walkway and pools
-    if (isCin) rect(M.floor, -W / 2, W / 2, z0, z1, 0);
+    if (isCin) rect(fl.m, -W / 2, W / 2, z0, z1, 0, fl.w, fl.h);
     else {
-      rect(M.floor, -W / 2, -POOL, z0, z1, 0); rect(M.floor, POOL, W / 2, z0, z1, 0);
+      rect(fl.m, -W / 2, -POOL, z0, z1, 0, fl.w, fl.h); rect(fl.m, POOL, W / 2, z0, z1, 0, fl.w, fl.h);
       rect(M.path, -PATH, PATH, z0, z1, 0.015, 2, 2);
       box(M.marble, 0.14, 0.08, D, -PATH - 0.07, 0.04, zc, false); box(M.marble, 0.14, 0.08, D, PATH + 0.07, 0.04, zc, false);
       const inner = D - 4.4, n = Math.max(1, Math.round(inner / 7)), cross = 1.8, seg = (inner - (n - 1) * cross) / n;
       let zz = z0 - 2.2;
-      rect(M.floor, -POOL, -PATH, z0, zz, 0); rect(M.floor, PATH, POOL, z0, zz, 0);
+      rect(fl.m, -POOL, -PATH, z0, zz, 0, fl.w, fl.h); rect(fl.m, PATH, POOL, z0, zz, 0, fl.w, fl.h);
       for (let k = 0; k < n; k++) {
         const za = zz, zb = zz - seg;
         for (const sx of [-1, 1]) {
@@ -370,7 +384,7 @@ const initMuseum = (gallery) => {
         }
         zz = zb;
         const ze = k === n - 1 ? z1 : zz - cross;
-        rect(M.floor, -POOL, -PATH, zz, ze, 0); rect(M.floor, PATH, POOL, zz, ze, 0);
+        rect(fl.m, -POOL, -PATH, zz, ze, 0, fl.w, fl.h); rect(fl.m, PATH, POOL, zz, ze, 0, fl.w, fl.h);
         zz = ze;
       }
     }
@@ -478,7 +492,7 @@ const initMuseum = (gallery) => {
       const pairs = Math.ceil(listens.length / 2), span = D - 4, step = span / pairs;
       listens.forEach((it, k) => {
         const sx = k % 2 ? 1 : -1, px = sx * 0.95, pz = z0 - 2 - (Math.floor(k / 2) + 0.5) * step;
-        const item = { type: 'listen', title: it.title, sub: it.sub, listen: it.listen, cover: it.src, href: it.href };
+        const item = { type: 'listen', title: it.title, sub: it.sub, sources: sourcesOf(it), cover: it.src, href: it.href };
         const base = box(M.marble, 0.55, 0.98, 0.55, px, 0.49, pz); box(M.gold, 0.6, 0.06, 0.6, px, 0.03, pz, false); box(M.gold, 0.6, 0.04, 0.6, px, 0.98, pz, false);
         const top = new THREE.Group(); top.position.set(px, 1.08, pz); top.rotation.z = sx * 0.5; scene.add(top);
         const plate = new THREE.Mesh(boxGeo, M.gold); plate.scale.set(0.62, 0.05, 0.56); plate.castShadow = true; top.add(plate);
@@ -568,7 +582,7 @@ const initMuseum = (gallery) => {
   // ---------- listening booth player: keeps playing while you walk round
   const bar = document.createElement('div');
   bar.className = 'm-player'; bar.hidden = true; bar.setAttribute('aria-label', 'Listening booth');
-  bar.innerHTML = '<img alt=""><div class="m-player-t"><span>Listening booth</span><strong></strong></div><button type="button" class="m-player-close">Stop</button><div class="m-player-embed"></div>';
+  bar.innerHTML = '<div class="m-player-src" role="tablist" aria-label="Listen on"></div><img alt=""><div class="m-player-t"><span>Listening booth</span><strong></strong></div><button type="button" class="m-player-close">Stop</button><div class="m-player-embed"></div>';
   wrap.appendChild(bar);
   let playing = null;
   const glowOff = 0xffffff;
@@ -577,12 +591,27 @@ const initMuseum = (gallery) => {
     stopListening();
     playing = it;
     bar.querySelector('img').src = it.cover; bar.querySelector('strong').textContent = it.title;
-    bar.querySelector('.m-player-embed').innerHTML = `<iframe src="${esc(it.listen.src)}" height="${it.listen.h}" title="${esc(it.title)}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *" loading="lazy"></iframe>`;
-    bar.hidden = false; it.ring.material = neonMat('#f2c14e'); it.ring.scale.setScalar(1.15);
+    const tabs = bar.querySelector('.m-player-src');
+    tabs.innerHTML = it.sources.map(s => `<button type="button" role="tab" data-k="${s.k}" aria-selected="false">${SOURCE_NAMES[s.k] || s.k}</button>`).join('');
+    tabs.hidden = it.sources.length < 2;
+    let pref = null; try { pref = localStorage.getItem('saz-source'); } catch (e) {}
+    showSource(it, (it.sources.find(s => s.k === pref) || it.sources[0]).k);
+    bar.hidden = false; if (it.ring) { it.ring.material = neonMat('#f2c14e'); it.ring.scale.setScalar(1.15); }
   }
+  const SOURCE_NAMES = { sp: 'Spotify', ap: 'Apple Music', sc: 'SoundCloud', bc: 'Bandcamp' };
+  function showSource(it, k) {
+    const s = it.sources.find(x => x.k === k) || it.sources[0];
+    bar.querySelectorAll('.m-player-src button').forEach(b => b.setAttribute('aria-selected', b.dataset.k === s.k));
+    bar.querySelector('.m-player-embed').innerHTML = `<iframe src="${esc(s.src)}" height="${s.h}" title="${esc(it.title)} on ${SOURCE_NAMES[s.k] || s.k}" allow="autoplay *; encrypted-media *; clipboard-write; fullscreen *" loading="lazy"></iframe>`;
+  }
+  bar.querySelector('.m-player-src').addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]'); if (!b || !playing) return;
+    try { localStorage.setItem('saz-source', b.dataset.k); } catch (err) {}      // remember the choice for the next album
+    showSource(playing, b.dataset.k);
+  });
   function stopListening() {
     if (!playing) return;
-    playing.ring.material = neonMat(NEON[rooms.findIndex(r => r.covers.length) % NEON.length]); playing.ring.scale.setScalar(1); playing.phones.position.y = 0.78;
+    if (playing.ring) { playing.ring.material = neonMat(NEON[rooms.findIndex(r => r.covers.length) % NEON.length]); playing.ring.scale.setScalar(1); playing.phones.position.y = 0.78; }
     playing = null; bar.hidden = true; bar.querySelector('.m-player-embed').innerHTML = '';
   }
   void glowOff;
@@ -625,7 +654,7 @@ const initMuseum = (gallery) => {
     const hit = ray.intersectObjects(pickables, false)[0];
     return hit ? hit.object.userData.item : null;
   }
-  const hint = it => it.type === 'seat' ? 'Click to sit down and watch' : it.type === 'listen' ? `${it.title}: click to listen` : it.type === 'text' ? `${it.title}: click to read` : `${it.title || 'Untitled'}: click to open`;
+  const hint = it => it.type === 'seat' ? 'Click to sit down and watch' : it.type === 'listen' || it.play ? `${it.title}: click to listen` : it.type === 'text' ? `${it.title}: click to read` : `${it.title || 'Untitled'}: click to open`;
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (seated) return;
@@ -637,7 +666,7 @@ const initMuseum = (gallery) => {
       label.textContent = it ? hint(it) : ''; label.hidden = !it;
     }
   });
-  canvas.addEventListener('pointerup', e => { if (!seated && drag && drag.moved <= 6) { const it = pick(e); if (it) it.type === 'seat' ? sit() : it.type === 'listen' ? listen(it) : openPanel(it); } drag = null; });
+  canvas.addEventListener('pointerup', e => { if (!seated && drag && drag.moved <= 6) { const it = pick(e); if (it) it.type === 'seat' ? sit() : it.type === 'listen' ? listen(it) : it.play ? listen(it._li || (it._li = { type: 'listen', title: it.title, sub: it.sub, sources: it.play, cover: it.src, href: it.href })) : openPanel(it); } drag = null; });
   canvas.addEventListener('pointercancel', () => drag = null);
 
   // joystick (touch)
@@ -700,7 +729,7 @@ const initMuseum = (gallery) => {
     applyTime();
     sun.position.set(me.x + SUN.x, SUN.y, me.z + SUN.z); sun.target.position.set(me.x, 0, me.z - 6);
     sky.position.copy(camera.position); lantern.position.set(me.x, me.y + 0.8, me.z);
-    if (playing) playing.phones.position.y = 0.78 + Math.sin(now / 260) * 0.012;
+    if (playing && playing.phones) playing.phones.position.y = 0.78 + Math.sin(now / 260) * 0.012;
     waterNormal.offset.set(now * 0.00002, now * 0.000035);
     renderer.render(scene, camera);
   }
