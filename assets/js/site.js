@@ -195,3 +195,38 @@
   // filtered/hidden tiles must stay visible when shown again
   document.addEventListener('click', e => { if (e.target.closest('.chip, .film-pick')) els.forEach(el => el.classList.add('in')); });
 })();
+
+
+// links page: share button, and the release list refreshes itself from the Discography menu
+(() => {
+  if (!document.body.classList.contains('links-page')) return;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const share = document.querySelector('.lk-share');
+  share?.addEventListener('click', async () => {
+    const data = { title: 'Zane SAZ', text: 'New music, videos and links from Zane SAZ', url: location.href.split('#')[0] };
+    try {
+      if (navigator.share) { await navigator.share(data); return; }
+      await navigator.clipboard.writeText(data.url);
+      const t = document.createElement('div'); t.className = 'lk-toast'; t.textContent = 'Link copied'; document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
+    } catch (e) {}
+  });
+
+  const box = document.getElementById('lk-releases');
+  const menu = [...document.querySelectorAll('#menu .menu-group')].find(g => /discography/i.test(g.querySelector('h2')?.textContent || ''));
+  if (!box || !menu) return;
+  const items = [...menu.querySelectorAll('a')].slice(0, 7).map(a => ({ href: a.getAttribute('href'), title: a.textContent.trim() }));
+  const spotifyIco = document.querySelector('.lk-latest .btn-ghost svg')?.outerHTML || '';
+  Promise.all(items.map(it => fetch(it.href).then(r => r.ok ? r.text() : '').catch(() => '').then(html => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const img = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+    return { ...it, img, thumb: img.replace('assets/img/', 'assets/img/thumbs/'), year: doc.querySelector('.album-year')?.textContent.trim() || '', spotify: doc.querySelector('a[href^="https://open.spotify.com/album/"]')?.href || '' };
+  }))).then(list => {
+    list = list.filter(r => r.img);
+    if (!list.length || list.length < Math.min(items.length, box.querySelectorAll('img').length)) return;   // keep the built-in list if a page failed to load
+    const [first, ...rest] = list;
+    const acts = `<a class="btn" href="${esc(first.href)}">Listen now</a>` + (first.spotify ? `<a class="btn btn-ghost" href="${esc(first.spotify)}" target="_blank" rel="noopener">${spotifyIco} Spotify</a>` : '');
+    box.innerHTML = `<article class="lk-latest"><a class="lk-latest-art" href="${esc(first.href)}"><img src="${esc(first.thumb)}" onerror="this.onerror=null;this.src='${esc(first.img)}'" alt="${esc(first.title)} cover" width="640" height="640" decoding="async"></a>`
+      + `<div><p class="lk-kicker">Latest release</p><h2 class="h-l">${esc(first.title)}</h2><p class="lk-meta">${esc(first.year)}</p><p class="lk-acts">${acts}</p></div></article>`
+      + '<ul class="lk-list lk-releases">' + rest.map(r => `<li><a class="lk-rel" href="${esc(r.href)}"><img src="${esc(r.thumb)}" onerror="this.onerror=null;this.src='${esc(r.img)}'" alt="" width="64" height="64" loading="lazy" decoding="async"><span><strong>${esc(r.title)}</strong><small>${esc(r.year)}</small></span><i aria-hidden="true">→</i></a></li>`).join('') + '</ul>';
+  });
+})();

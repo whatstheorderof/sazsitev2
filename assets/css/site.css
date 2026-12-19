@@ -571,3 +571,46 @@ body.has-player .foot { padding-bottom: 260px; }
 .m-player-embed iframe { display: block; width: 100%; border: 0; border-radius: 10px; background: #000; }
 .museum.is-seated .m-player { display: none; }
 @media (max-width: 600px) { .m-player { top: 60px; } }
+
+/* links page: the link-in-bio one pager */
+.links-page .foot { display: none; }
+.lk { max-width: 560px; margin: 0 auto; padding: clamp(1.4rem, 5vw, 3rem) var(--gut) 3rem; }
+.lk-head { text-align: center; }
+.lk-logo { display: inline-block; color: var(--fog); }
+.lk-logo svg { width: 9.5rem; height: auto; }
+.lk-logo:hover { color: var(--amber); }
+.lk-name { font-family: var(--display); font-weight: 900; font-size: clamp(2.4rem, 11vw, 3.4rem); line-height: .9; margin: 1rem 0 0; text-transform: lowercase; }
+.lk-bio { margin: .6rem auto 0; color: var(--dim); font-size: 1.05rem; max-width: 30ch; }
+.lk-social { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; padding: 0; margin: 1.3rem 0 0; }
+.lk-social a { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--fog) 28%, transparent); color: var(--fog); transition: color .2s, border-color .2s, transform .2s; }
+.lk-social a:hover { color: var(--amber); border-color: var(--amber); transform: translateY(-2px); }
+.lk-ico { width: 1.15rem; height: 1.15rem; fill: currentColor; flex: none; }
+.lk-share { margin-top: 1rem; display: inline-flex; align-items: center; gap: .5rem; background: none; border: 0; color: var(--dim); cursor: pointer; font-size: .95rem; padding: .3rem .6rem; }
+.lk-share:hover { color: var(--amber); }
+.lk-share .lk-ico { width: 1rem; height: 1rem; }
+.lk-sec { margin-top: 2.4rem; }
+.lk-h { font-family: var(--text); font-weight: 500; font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); margin: 0 0 .8rem; }
+.lk-latest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: .9rem; border-radius: 14px; background: var(--night-2); border: 1px solid var(--night-3); }
+.lk-latest-art img { width: 100%; height: auto; border-radius: 9px; aspect-ratio: 1; object-fit: cover; }
+.lk-latest .h-l { font-size: clamp(2.2rem, 9vw, 3rem); }
+.lk-kicker { margin: 0 0 .4rem; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.lk-meta { margin: .4rem 0 0; color: var(--dim); font-size: 1rem; }
+.lk-acts { display: flex; flex-wrap: wrap; gap: .5rem; margin: .9rem 0 .1rem; }
+.lk-acts .btn { padding: .6rem 1.1rem; }
+.lk-acts .lk-ico { width: 1rem; height: 1rem; }
+@media (min-width: 520px) { .lk-latest { grid-template-columns: 11rem 1fr; align-items: center; } }
+.lk-list { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .55rem; }
+.lk-rel, .lk-btn { display: flex; align-items: center; gap: .9rem; padding: .6rem .9rem .6rem .6rem; border-radius: 12px; background: var(--night-2); border: 1px solid var(--night-3); color: var(--fog); text-decoration: none; transition: border-color .2s, transform .2s, background .2s; }
+.lk-btn { padding: .85rem 1rem; min-height: 3.6rem; }
+.lk-rel:hover, .lk-btn:hover { border-color: var(--amber); transform: translateY(-1px); background: var(--night-3); }
+.lk-rel img { width: 3.4rem; height: 3.4rem; border-radius: 7px; object-fit: cover; flex: none; }
+.lk-rel span, .lk-btn span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lk-rel strong, .lk-btn strong { font-weight: 500; font-size: 1.08rem; line-height: 1.25; }
+.lk-rel small, .lk-btn small { color: var(--dim); font-size: .92rem; line-height: 1.3; }
+.lk-rel i { font-style: normal; color: var(--dim); }
+.lk-btn .lk-ico { width: 1.3rem; height: 1.3rem; color: var(--amber); }
+.lk-dot { width: 1.3rem; height: 1.3rem; flex: none; border-radius: 50%; border: 2px solid var(--amber); }
+.lk-more { margin: .9rem 0 0; font-size: 1rem; }
+.lk-foot { margin: 3rem 0 0; text-align: center; color: var(--dim); font-size: .92rem; }
+.lk-foot a { color: var(--fog); }
+.lk-toast { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); background: var(--amber); color: var(--amber-ink); padding: .55rem 1.1rem; border-radius: 99px; font-size: .95rem; z-index: 300; }

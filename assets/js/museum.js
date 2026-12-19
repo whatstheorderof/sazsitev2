@@ -85,12 +85,6 @@ const initMuseum = (gallery) => {
     const hexAt = (cx, cy) => { c.beginPath(); for (let k = 0; k <= 6; k++) { const a = Math.PI / 3 * k; const x = cx + s * Math.cos(a), y = cy + s * Math.sin(a); k ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); };
     for (let ix = -1; ix <= 3; ix++) for (let iy = -1; iy <= 2; iy++) hexAt(ix * 1.5 * s, iy * h + (ix & 1 ? h / 2 : 0));
   }));
-  // walls: big marble panels with dark seams (one panel = 2.5m x full height)
-  const wallTex = rep(tex(512, 1024, (c, w, h) => {
-    c.fillStyle = '#f3f1f4'; c.fillRect(0, 0, w, h); veins(c, w, h, 18, 0.1);
-    c.fillStyle = '#2b2f3a'; c.fillRect(0, 0, 4, h); c.fillRect(0, h * 0.34, w, 4); c.fillRect(0, h * 0.68, w, 4);
-    c.fillStyle = '#dcd8de'; c.fillRect(0, h - 30, w, 30);
-  }));
   const tileTex = rep(tex(256, 256, (c, w, h) => {                // pool tiles
     c.fillStyle = '#22b8b4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#7fe8e0'; c.lineWidth = 4;
     for (let k = 0; k <= 4; k++) { c.beginPath(); c.moveTo(k * 64, 0); c.lineTo(k * 64, h); c.moveTo(0, k * 64); c.lineTo(w, k * 64); c.stroke(); }
@@ -126,7 +120,6 @@ const initMuseum = (gallery) => {
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const M = {
     floor: std({ map: hexTex, roughness: 0.4, envMapIntensity: 0.3 }),
-    wall: std({ map: wallTex, roughness: 0.6, envMapIntensity: 0.3 }),
     marble: std({ color: 0xeeebf0, roughness: 0.55, envMapIntensity: 0.3 }),
     path: std({ color: 0xe48c12, roughness: 0.55, envMapIntensity: 0.25 }),
     gold: std({ color: 0xd08a1c, metalness: 1, roughness: 0.32, envMapIntensity: 0.85, emissive: 0x3a2200, emissiveIntensity: 0.4 }),
@@ -237,11 +230,30 @@ const initMuseum = (gallery) => {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, ((x0 + x1) / 2 + pos.getX(i)) / tw, ((z0 + z1) / 2 - pos.getY(i)) / th);
     const m = new THREE.Mesh(g, mat); m.rotation.x = up ? -Math.PI / 2 : Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); return m;
   }
-  // a wall face: texture laid in 2.5m panels along its length
-  function face(len, hgt, x, y, z, ry, mat = M.wall) {
-    const g = new THREE.PlaneGeometry(len, hgt), uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 2.5);
-    const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); return m;
+  // walls: stone panels the shape of the photos (2:3), mixed from five slabs so no two neighbours match
+  const STONES = 5, PANEL = H / 1.5;
+  const stoneMats = Array.from({ length: STONES }, () => std({ color: 0xf0eeeb, roughness: 0.62, envMapIntensity: 0.3 }));
+  stoneMats.forEach((m, k) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = cv(im.width, im.height, (x, w, h) => {
+        x.drawImage(im, 0, 0, w, h);
+        x.fillStyle = 'rgba(43,47,58,.8)'; x.fillRect(0, 0, 3, h);                     // the joint between slabs
+        x.fillStyle = 'rgba(110,100,92,.16)'; x.fillRect(0, h - Math.round(h * 0.035), w, Math.round(h * 0.035));   // a worn skirting
+      });
+      m.map = pix(new THREE.CanvasTexture(c)); m.color.set(0xffffff); m.needsUpdate = true;
+    };
+    im.src = `assets/img/museum/stone-${k + 1}.jpg`;
+  });
+  let lastStone = -1;
+  function face(len, hgt, x, y, z, ry) {
+    const n = Math.max(1, Math.round(len / PANEL)), pw = len / n, g = new THREE.Group();
+    g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+    for (let i = 0; i < n; i++) {
+      let k = Math.floor(rnd() * STONES); if (k === lastStone) k = (k + 1 + Math.floor(rnd() * (STONES - 1))) % STONES; lastStone = k;
+      const m = new THREE.Mesh(planeGeo, stoneMats[k]); m.scale.set(pw, hgt, 1); m.position.x = -len / 2 + pw * (i + 0.5); m.receiveShadow = true; g.add(m);
+    }
+    return g;
   }
   const leaves = [];                                            // every leaf in the museum, drawn as one batch
   const tmpO = new THREE.Object3D(), green = new THREE.Color();

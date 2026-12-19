@@ -55,6 +55,21 @@
       "source": "/instrumentals",
       "destination": "/store",
       "permanent": true
+    },
+    {
+      "source": "/bio",
+      "destination": "/links",
+      "permanent": false
+    },
+    {
+      "source": "/linktree",
+      "destination": "/links",
+      "permanent": false
+    },
+    {
+      "source": "/link",
+      "destination": "/links",
+      "permanent": false
     }
   ]
 }
