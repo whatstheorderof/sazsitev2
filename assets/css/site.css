@@ -634,3 +634,9 @@ body.has-player .foot { padding-bottom: 260px; }
 .single .album-actions .btn { padding: .5rem .85rem; font-size: .85rem; }
 .single .embed-slot iframe { display: block; width: 100%; margin-top: .7rem; border: 0; border-radius: 12px; }
 .single:target .single-art img { outline: 3px solid var(--accent, #f2b880); outline-offset: 4px; }
+
+/* museum joystick: appears under your thumb on the lower left */
+.m-joy { width: 112px; height: 112px; margin-bottom: 14px; transition: opacity .2s; opacity: .75; }
+.m-joy i { width: 46px; height: 46px; box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: transform .08s; }
+.m-joy.is-on { opacity: 1; transition: none; }
+.m-joy.is-on i { transition: none; }

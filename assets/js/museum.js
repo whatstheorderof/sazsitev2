@@ -359,20 +359,21 @@ const initMuseum = (gallery) => {
     // an album's streaming sources (older data had a single 'listen' player)
     const sourcesOf = it => it.sources && it.sources.length ? it.sources : it.listen ? [{ k: it.listen.type, src: it.listen.src, h: it.listen.h }] : [];
     const listens = (r.items || []).filter(it => sourcesOf(it).length);
+    const P = listens.length ? 2.5 : PATH;                       // the listening room's walkway is wider, with booths down each side
 
     // floor, walkway and pools
     if (isCin) rect(fl.m, -W / 2, W / 2, z0, z1, 0, fl.w, fl.h);
     else {
       rect(fl.m, -W / 2, -POOL, z0, z1, 0, fl.w, fl.h); rect(fl.m, POOL, W / 2, z0, z1, 0, fl.w, fl.h);
-      rect(M.path, -PATH, PATH, z0, z1, 0.015, 2, 2);
-      box(M.marble, 0.14, 0.08, D, -PATH - 0.07, 0.04, zc, false); box(M.marble, 0.14, 0.08, D, PATH + 0.07, 0.04, zc, false);
+      rect(M.path, -P, P, z0, z1, 0.015, 2, 2);
+      box(M.marble, 0.14, 0.08, D, -P - 0.07, 0.04, zc, false); box(M.marble, 0.14, 0.08, D, P + 0.07, 0.04, zc, false);
       const inner = D - 4.4, n = Math.max(1, Math.round(inner / 7)), cross = 1.8, seg = (inner - (n - 1) * cross) / n;
       let zz = z0 - 2.2;
-      rect(fl.m, -POOL, -PATH, z0, zz, 0, fl.w, fl.h); rect(fl.m, PATH, POOL, z0, zz, 0, fl.w, fl.h);
+      rect(fl.m, -POOL, -P, z0, zz, 0, fl.w, fl.h); rect(fl.m, P, POOL, z0, zz, 0, fl.w, fl.h);
       for (let k = 0; k < n; k++) {
         const za = zz, zb = zz - seg;
         for (const sx of [-1, 1]) {
-          const xa = sx * PATH, xb = sx * POOL, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), pw = x1 - x0, pc = (x0 + x1) / 2;
+          const xa = sx * P, xb = sx * POOL, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), pw = x1 - x0, pc = (x0 + x1) / 2;
           rect(M.tile, x0, x1, za, zb, -0.65, 0.9, 0.9);
           for (const [w, d, px, pz, ry] of [[pw, 0.65, pc, za, Math.PI], [pw, 0.65, pc, zb, 0], [seg, 0.65, x0, (za + zb) / 2, Math.PI / 2], [seg, 0.65, x1, (za + zb) / 2, -Math.PI / 2]]) {
             const m = new THREE.Mesh(planeGeo, M.tile); m.scale.set(w, d, 1); m.position.set(px, -0.325, pz); m.rotation.y = ry; m.receiveShadow = true; scene.add(m);
@@ -380,11 +381,11 @@ const initMuseum = (gallery) => {
           const water = new THREE.Mesh(planeGeo, M.water); water.scale.set(pw, seg, 1); water.rotation.x = -Math.PI / 2; water.position.set(pc, -0.1, (za + zb) / 2); water.receiveShadow = true; scene.add(water);
           box(M.marble, pw + 0.2, 0.06, 0.2, pc, 0.03, za, false); box(M.marble, pw + 0.2, 0.06, 0.2, pc, 0.03, zb, false);
           blocks.push({ x0: x0 - 0.25, x1: x1 + 0.25, z0: zb - 0.25, z1: za + 0.25 });
-          if (!listens.length) for (let bz = za - 1.2; bz > zb + 0.8; bz -= 2.6) bush(sx * (PATH - 0.38), bz, 0.3);
+          if (!listens.length) for (let bz = za - 1.2; bz > zb + 0.8; bz -= 2.6) bush(sx * (P - 0.38), bz, 0.3);
         }
         zz = zb;
         const ze = k === n - 1 ? z1 : zz - cross;
-        rect(fl.m, -POOL, -PATH, zz, ze, 0, fl.w, fl.h); rect(fl.m, PATH, POOL, zz, ze, 0, fl.w, fl.h);
+        rect(fl.m, -POOL, -P, zz, ze, 0, fl.w, fl.h); rect(fl.m, P, POOL, zz, ze, 0, fl.w, fl.h);
         zz = ze;
       }
     }
@@ -430,7 +431,9 @@ const initMuseum = (gallery) => {
     if (!isCin) {
       for (const [px, pz, dir] of [[-W / 2 + 0.9, z0 - 0.95, -0.6], [W / 2 - 0.9, z1 + 0.95, 2.4]]) {
         box(M.marble, 1.2, 0.55, 1.2, px, 0.275, pz); box(M.gold, 1.24, 0.06, 1.24, px, 0.56, pz, false);
-        palm(px, pz, 7 + rnd() * 2, 1.2 + rnd() * 0.8, dir + Math.PI);
+        // lean out over the courtyard, away from both walls of the corner, so the trunk never meets the stone
+        const lean = Math.atan2((z0 + z1) / 2 - pz, -px) + (rnd() - 0.5) * 0.5;
+        palm(px, pz, 7 + rnd() * 2, 1.2 + rnd() * 0.8, lean);
         blocks.push({ x0: px - 0.85, x1: px + 0.85, z0: pz - 0.85, z1: pz + 0.85 });
       }
     }
@@ -491,7 +494,7 @@ const initMuseum = (gallery) => {
     if (listens.length) {
       const pairs = Math.ceil(listens.length / 2), span = D - 4, step = span / pairs;
       listens.forEach((it, k) => {
-        const sx = k % 2 ? 1 : -1, px = sx * 0.95, pz = z0 - 2 - (Math.floor(k / 2) + 0.5) * step;
+        const sx = k % 2 ? 1 : -1, px = sx * (P - 0.75), pz = z0 - 2 - (Math.floor(k / 2) + 0.5) * step;
         const item = { type: 'listen', title: it.title, sub: it.sub, sources: sourcesOf(it), cover: it.src, href: it.href };
         const base = box(M.marble, 0.55, 0.98, 0.55, px, 0.49, pz); box(M.gold, 0.6, 0.06, 0.6, px, 0.03, pz, false); box(M.gold, 0.6, 0.04, 0.6, px, 0.98, pz, false);
         const top = new THREE.Group(); top.position.set(px, 1.08, pz); top.rotation.z = sx * 0.5; scene.add(top);
@@ -506,13 +509,14 @@ const initMuseum = (gallery) => {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.016, 6, 40), neonMat(NEON[ri % NEON.length])); ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.02, pz); scene.add(ring);
         item.ring = ring; item.phones = phones;
         for (const m of [base, plate, cover, band]) { m.userData.item = item; pickables.push(m); }
-        blocks.push({ x0: px - 0.42, x1: px + 0.42, z0: pz - 0.42, z1: pz + 0.42 });
       });
+      const zFirst = z0 - 2 - 0.5 * step, zLast = z0 - 2 - (pairs - 0.5) * step;
+      for (const sx of [-1, 1]) { const inner = sx * (P - 0.75 - 0.45), outer = sx * (POOL + 0.3); blocks.push({ x0: Math.min(inner, outer), x1: Math.max(inner, outer), z0: zLast - 0.45, z1: zFirst + 0.45 }); }
     }
     rooms.push(room); z = z1;
   });
   const zEnd = z;
-  outside.forEach(([x, oz]) => palm(x, oz, 9 + rnd() * 4, 1 + rnd() * 1.5, rnd() * 6.3, false));
+  outside.forEach(([x, oz]) => palm(x, oz, 9 + rnd() * 4, 1 + rnd() * 1.5, (x > 0 ? 0 : Math.PI) + (rnd() - 0.5) * 2.2, false)); // lean away from the walls
   { // the sea of marble beyond the walls
     const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), std({ color: 0xf4ece8, roughness: 0.9 })); g.rotation.x = -Math.PI / 2; g.position.set(0, -0.9, zEnd / 2); scene.add(g);
   }
@@ -548,6 +552,7 @@ const initMuseum = (gallery) => {
       if (near || crossed) { if (Math.abs(me.x) > dh && Math.abs(me.z - d) >= 0.6) nz = me.z; else if (Math.abs(nz - d) < 0.6) nx = Math.max(-dh, Math.min(dh, nx)); }
     }
     if (!inBlock(me.x, me.z)) { if (inBlock(nx, me.z)) nx = me.x; if (inBlock(nx, nz)) nz = me.z; }
+    else { const b = blocks.find(b => me.x > b.x0 && me.x < b.x1 && me.z > b.z0 && me.z < b.z1), out = [[b.x0 - 0.02, me.z], [b.x1 + 0.02, me.z], [me.x, b.z0 - 0.02], [me.x, b.z1 + 0.02]].sort((p, q) => Math.hypot(p[0] - me.x, p[1] - me.z) - Math.hypot(q[0] - me.x, q[1] - me.z)).find(([x, zz]) => !inBlock(x, zz) && Math.abs(x) < lim); if (out) { nx = out[0]; nz = out[1]; } }
     me.x = nx; me.z = nz;
   }
   function setRoom(i) {
@@ -655,8 +660,9 @@ const initMuseum = (gallery) => {
     return hit ? hit.object.userData.item : null;
   }
   const hint = it => it.type === 'seat' ? 'Click to sit down and watch' : it.type === 'listen' || it.play ? `${it.title}: click to listen` : it.type === 'text' ? `${it.title}: click to read` : `${it.title || 'Untitled'}: click to open`;
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { if (joyStart(e)) return; drag = { x: e.clientX, y: e.clientY, moved: 0, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerId === jid) { jmove(e); return; }
     if (seated) return;
     if (drag && drag.id === e.pointerId) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
@@ -666,16 +672,35 @@ const initMuseum = (gallery) => {
       label.textContent = it ? hint(it) : ''; label.hidden = !it;
     }
   });
-  canvas.addEventListener('pointerup', e => { if (!seated && drag && drag.moved <= 6) { const it = pick(e); if (it) it.type === 'seat' ? sit() : it.type === 'listen' ? listen(it) : it.play ? listen(it._li || (it._li = { type: 'listen', title: it.title, sub: it.sub, sources: it.play, cover: it.src, href: it.href })) : openPanel(it); } drag = null; });
-  canvas.addEventListener('pointercancel', () => drag = null);
+  canvas.addEventListener('pointerup', e => { if (e.pointerId === jid) { jend(); return; } if (!seated && drag && drag.moved <= 6) { const it = pick(e); if (it) it.type === 'seat' ? sit() : it.type === 'listen' ? listen(it) : it.play ? listen(it._li || (it._li = { type: 'listen', title: it.title, sub: it.sub, sources: it.play, cover: it.src, href: it.href })) : openPanel(it); } drag = null; });
+  canvas.addEventListener('pointercancel', e => { if (e.pointerId === jid) jend(); drag = null; });
 
   // joystick (touch)
   const stick = $('.m-joy'), knob = $('.m-joy i');
   let jid = null;
-  const jmove = e => { const r = stick.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } joy = { x, y }; knob.style.transform = `translate(${Math.round(x * 28)}px, ${Math.round(y * 28)}px)`; glide = null; };
-  stick.addEventListener('pointerdown', e => { jid = e.pointerId; stick.setPointerCapture(jid); jmove(e); });
+  let jo = null;                                                // where the thumb went down
+  const JR = 48;
+  const jmove = e => {
+    if (!jo) { const r = stick.getBoundingClientRect(); jo = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+    let x = (e.clientX - jo.x) / JR, y = (e.clientY - jo.y) / JR; const m = Math.hypot(x, y);
+    if (m > 1) { x /= m; y /= m; }
+    knob.style.transform = `translate(${Math.round(x * JR * 0.6)}px, ${Math.round(y * JR * 0.6)}px)`;
+    const m1 = Math.min(m, 1), g = m1 < 0.15 ? 0 : (m1 - 0.15) / 0.85;   // dead zone in the middle, then smooth
+    joy = m1 ? { x: x / m1 * g, y: y / m1 * g } : { x: 0, y: 0 }; glide = null;
+  };
+  function joyStart(e) {
+    if (e.pointerType !== 'touch' || jid !== null || seated) return false;
+    const r = canvas.getBoundingClientRect();
+    if (e.clientX - r.left > r.width * 0.5 || e.clientY - r.top < r.height * 0.3) return false;
+    jid = e.pointerId; canvas.setPointerCapture(jid);
+    const s0 = stick.getBoundingClientRect(), cx = s0.left + s0.width / 2 - (parseFloat(stick.dataset.dx) || 0), cy = s0.top + s0.height / 2 - (parseFloat(stick.dataset.dy) || 0);
+    stick.dataset.dx = e.clientX - cx; stick.dataset.dy = e.clientY - cy;
+    stick.style.transform = `translate(${e.clientX - cx}px, ${e.clientY - cy}px)`; stick.classList.add('is-on');
+    jo = { x: e.clientX, y: e.clientY }; jmove(e); return true;
+  }
+  stick.addEventListener('pointerdown', e => { jid = e.pointerId; stick.setPointerCapture(jid); jo = null; stick.classList.add('is-on'); jmove(e); });
   stick.addEventListener('pointermove', e => { if (e.pointerId === jid) jmove(e); });
-  const jend = () => { jid = null; joy = { x: 0, y: 0 }; knob.style.transform = ''; };
+  const jend = () => { jid = null; jo = null; joy = { x: 0, y: 0 }; knob.style.transform = ''; stick.style.transform = ''; stick.dataset.dx = stick.dataset.dy = 0; stick.classList.remove('is-on'); };
   stick.addEventListener('pointerup', jend); stick.addEventListener('pointercancel', jend);
 
   // room chips
@@ -716,8 +741,8 @@ const initMuseum = (gallery) => {
         if (keys.has('w') || keys.has('arrowup')) f += 1; if (keys.has('s') || keys.has('arrowdown')) f -= 1;
         if (keys.has('d') || keys.has('e')) s += 1; if (keys.has('a') || keys.has('q')) s -= 1;
         if (keys.has('arrowleft')) me.yaw += 2.1 * dt; if (keys.has('arrowright')) me.yaw -= 2.1 * dt;
-        f -= joy.y; me.yaw -= joy.x * 1.7 * dt;
-        if (f || s) { const sp = (keys.has('shift') ? 9 : 5.6) * dt, sn = Math.sin(me.yaw), cs = Math.cos(me.yaw); move((-sn * f + cs * s) * sp, (-cs * f - sn * s) * sp); }
+        f -= joy.y; s += joy.x;
+        if (f || s) { const sp = (keys.has('shift') ? 9 : 5.6) * dt * (joy.x || joy.y ? 0.85 : 1), sn = Math.sin(me.yaw), cs = Math.cos(me.yaw); move((-sn * f + cs * s) * sp, (-cs * f - sn * s) * sp); }
       }
       setRoom(roomAt(me.z));
     } else { me.yaw = Math.sin(now / 4000) * 0.25; }
