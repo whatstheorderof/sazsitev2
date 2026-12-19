@@ -712,3 +712,8 @@ body.lk-pop-open { overflow: hidden; }
 .src-frame iframe { display: block; width: 100%; border: 0; border-radius: 12px; }
 .album-hero-copy .src-player { margin-top: 1.4rem; }
 .single .src-tabs button { font-size: .8rem; padding: .35rem .7rem; }
+
+/* tracklist on a release page */
+.tracklist { margin: 0; padding: 0; list-style: none; counter-reset: t; max-width: 760px; }
+.tracklist li { counter-increment: t; display: flex; gap: 1rem; padding: .85rem 0; border-top: 1px solid var(--night-3); font-size: 1.08rem; }
+.tracklist li::before { content: counter(t, decimal-leading-zero); color: var(--dim); font-variant-numeric: tabular-nums; min-width: 2ch; }
