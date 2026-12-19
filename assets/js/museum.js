@@ -603,7 +603,7 @@ const initMuseum = (gallery) => {
     showSource(it, (it.sources.find(s => s.k === pref) || it.sources[0]).k);
     bar.hidden = false; if (it.ring) { it.ring.material = neonMat('#f2c14e'); it.ring.scale.setScalar(1.15); }
   }
-  const SOURCE_NAMES = { sp: 'Spotify', ap: 'Apple Music', sc: 'SoundCloud', bc: 'Bandcamp' };
+  const SOURCE_NAMES = { sp: 'Spotify', ap: 'Apple Music', sc: 'SoundCloud', scx: 'SoundCloud: extended', bc: 'Bandcamp' };
   function showSource(it, k) {
     const s = it.sources.find(x => x.k === k) || it.sources[0];
     bar.querySelectorAll('.m-player-src button').forEach(b => b.setAttribute('aria-selected', b.dataset.k === s.k));
@@ -760,7 +760,13 @@ const initMuseum = (gallery) => {
   }
   loadRoom(rooms[0]); loadRoom(rooms[1]);
   requestAnimationFrame(frame);
-  $('.m-enter').addEventListener('click', () => { startEl.hidden = true; running = true; me.yaw = 0; wrap.classList.add('is-running'); canvas.focus(); setRoom(0); });
+  // links into a room: museum.html#singles, #discography, #cinema ...
+  const roomSlug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const hashRoom = () => { const h = decodeURIComponent(location.hash.slice(1)).toLowerCase(); return h ? rooms.findIndex(r => roomSlug(r.name) === h) : -1; };
+  function goHash() { const i = hashRoom(); if (i < 0) return false; me.x = 0; me.z = rooms[i].z0 - 1.4; me.yaw = 0; me.pitch = 0; setRoom(i); return true; }
+  { const i = hashRoom(), b = $('.m-enter'); if (i > 0) b.textContent = `Enter the museum: ${rooms[i].name}`; }
+  addEventListener('hashchange', () => { const i = hashRoom(); if (i < 0 || seated) return; if (running) { const r = rooms[i]; glide = { x: 0, z: r.z0 - 1.4, yaw: 0, y: EYE, pitch: 0, fov: baseFov }; } });
+  $('.m-enter').addEventListener('click', () => { startEl.hidden = true; running = true; me.yaw = 0; wrap.classList.add('is-running'); canvas.focus(); if (!goHash()) setRoom(0); });
   window.__museum = { me, rooms, openPanel, pickables, sit, stand, cinema, listen, setTime: t => { tod = t; } };
 };
 (() => {

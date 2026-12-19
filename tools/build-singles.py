@@ -34,11 +34,14 @@ def withs(s):
 sp_url = lambda s: f"https://open.spotify.com/album/{s['spotify']}"
 sp_embed = lambda s: f"https://open.spotify.com/embed/album/{s['spotify']}?utm_source=generator&theme=0"
 years = sorted({s['date'][:4] for s in singles})
+sc_embed = lambda set_: f"https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/sazmusic/sets/{set_}&color=%23f2b880&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=false"
+sc_link = lambda s: f'<a class="btn btn-ghost" href="https://soundcloud.com/sazmusic/sets/{s["soundcloud"]}" target="_blank" rel="noopener">SoundCloud</a>' if s.get('soundcloud') else ''
 
 # ---------- Albums page: a Singles section after the albums
 cards = []
 for s in singles:
     emb = esc(json.dumps({'type': 'sp', 'src': sp_embed(s), 'h': 152}))
+    srcs = [{'k': 'sp', 'src': sp_embed(s), 'h': 152}] + ([{'k': 'sc', 'src': sc_embed(s['soundcloud']), 'h': 166}] if s.get('soundcloud') else [])
     w = withs(s)
     cards.append(f'''<article class="single" id="single-{s['slug']}">
   <div class="single-art"><img src="{esc(s['img'])}" alt="{esc(s['title'])} cover" loading=lazy decoding="async" width="640" height="640"></div>
@@ -46,7 +49,7 @@ for s in singles:
     <p class="album-year"><time datetime="{s['date']}">{when(s)}</time></p>
     <h3 class="h-m">{esc(s['title'])}</h3>
     {f'<p class="single-with">{esc(w)}</p>' if w else ''}
-    <p class="album-actions"><button type="button" class="btn btn-ghost play-here" data-embed="{emb}" data-title="{esc(s['title'])}">Play here</button><a class="btn btn-ghost" href="{sp_url(s)}" target="_blank" rel="noopener">Spotify</a></p>
+    <p class="album-actions"><button type="button" class="btn btn-ghost play-here" data-embed="{emb}" data-sources="{esc(json.dumps(srcs))}" data-title="{esc(s['title'])}">Play here</button><a class="btn btn-ghost" href="{sp_url(s)}" target="_blank" rel="noopener">Spotify</a>{sc_link(s)}</p>
     <div class="embed-slot"></div>
   </div>
 </article>''')
@@ -54,6 +57,7 @@ section = f'''<!-- singles: built by tools/build-singles.py from assets/data/sin
 <section class="page-head singles-head" id="singles">
   <h2 class="h-xxl">Singles</h2>
   <p class="lede">{len(singles)} singles and features from {years[0]} to {years[-1]}, from both SAZ profiles on Spotify, together in one place.</p>
+  <a class="mcta" href="museum.html#singles"><img src="assets/img/museum/preview-day-sm.jpg" alt="" loading="lazy" decoding="async" width="800" height="501"><span><strong>Hear them in the museum</strong><small>The singles have their own room. Click a cover on the wall to play it.</small></span><span class="mcta-go" aria-hidden="true">Enter</span></a>
 </section>
 <section class="singles">{''.join(cards)}</section>
 <!-- /singles -->'''
@@ -75,7 +79,7 @@ room = {'name': 'Singles', 'years': f'{years[0]} to {years[-1]}', 'singles': Tru
         'items': [{'type': 'text', 'title': 'Singles', 'sub': f'{len(singles)} singles and features. Click a cover to listen.'}] +
                  [{'type': 'img', 'src': s['img'], 'full': s['img'], 'w': 640, 'h': 640, 'title': s['title'],
                    'sub': ' · '.join(x for x in ['Single ' + s['date'][:4], withs(s)] if x), 'href': f"albums.html#single-{s['slug']}",
-                   'play': [{'k': 'sp', 'src': sp_embed(s), 'h': 152}]} for s in singles]}
+                   'play': [{'k': 'sp', 'src': sp_embed(s), 'h': 152}] + ([{'k': 'sc', 'src': sc_embed(s['soundcloud']), 'h': 166}] if s.get('soundcloud') else [])} for s in singles]}
 d['rooms'] = [r for r in d['rooms'] if not r.get('singles')]
 at = next((i + 1 for i, r in enumerate(d['rooms']) if r['name'] == 'Discography'), len(d['rooms']))
 d['rooms'].insert(at, room)

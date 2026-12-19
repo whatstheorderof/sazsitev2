@@ -32,6 +32,7 @@
   $$('.play-here').forEach(b => b.addEventListener('click', () => {
     const slot = b.closest('.album-copy').querySelector('.embed-slot');
     if (slot.innerHTML) { slot.innerHTML = ''; b.textContent = 'Play here'; return; }
+    if (b.dataset.sources) { slot.innerHTML = '<div class="src-player"></div>'; const el = slot.firstChild; el.dataset.sources = b.dataset.sources; el.dataset.title = b.dataset.title || ''; sourcePlayer(el, true); b.textContent = 'Hide player'; return; }
     const e = JSON.parse(b.dataset.embed);
     slot.innerHTML = playerHTML(e, b.dataset.title);
     b.textContent = 'Hide player';
@@ -198,12 +199,11 @@
 
 
 // links page: share button, and the release list refreshes itself from the Discography menu
-(() => {
-  if (!document.body.classList.contains('links-page')) return;
+function initLinks(root) {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const share = document.querySelector('.lk-share');
+  const share = root.querySelector('.lk-share');
   share?.addEventListener('click', async () => {
-    const data = { title: 'Zane SAZ', text: 'New music, videos and links from Zane SAZ', url: location.href.split('#')[0] };
+    const data = { title: 'Zane SAZ', text: 'New music, videos and links from Zane SAZ', url: new URL('links.html', location.href).href };
     try {
       if (navigator.share) { await navigator.share(data); return; }
       await navigator.clipboard.writeText(data.url);
@@ -211,11 +211,11 @@
     } catch (e) {}
   });
 
-  const box = document.getElementById('lk-releases');
+  const box = root.querySelector('#lk-releases');
   const menu = [...document.querySelectorAll('#menu .menu-group')].find(g => /discography/i.test(g.querySelector('h2')?.textContent || ''));
   if (!box || !menu) return;
   const items = [...menu.querySelectorAll('a')].slice(0, 7).map(a => ({ href: a.getAttribute('href'), title: a.textContent.trim() }));
-  const spotifyIco = document.querySelector('.lk-latest .btn-ghost svg')?.outerHTML || '';
+  const spotifyIco = root.querySelector('.lk-latest .btn-ghost svg')?.outerHTML || '';
   Promise.all(items.map(it => fetch(it.href).then(r => r.ok ? r.text() : '').catch(() => '').then(html => {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const img = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
@@ -229,4 +229,54 @@
       + `<div><p class="lk-kicker">Latest release</p><h2 class="h-l">${esc(first.title)}</h2><p class="lk-meta">${esc(first.year)}</p><p class="lk-acts">${acts}</p></div></article>`
       + '<ul class="lk-list lk-releases">' + rest.map(r => `<li><a class="lk-rel" href="${esc(r.href)}"><img src="${esc(r.thumb)}" onerror="this.onerror=null;this.src='${esc(r.img)}'" alt="" width="64" height="64" loading="lazy" decoding="async"><span><strong>${esc(r.title)}</strong><small>${esc(r.year)}</small></span><i aria-hidden="true">→</i></a></li>`).join('') + '</ul>';
   });
+}
+if (document.body.classList.contains('links-page')) initLinks(document);
+
+
+// phones: the Links page opens over the homepage; close it to see the full site (once per visit)
+(() => {
+  const home = /(^\/$|\/index(\.html)?$)/.test(location.pathname);
+  if (!home || location.hash || !matchMedia('(max-width: 760px)').matches) return;
+  try { if (sessionStorage.getItem('saz-links-closed')) return; } catch (e) {}
+  const pop = document.createElement('div');
+  pop.className = 'lk-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-label', 'Zane SAZ links');
+  pop.innerHTML = '<div class="lk-pop-bar"><button type="button" class="lk-pop-close">See the full site <span aria-hidden="true">×</span></button></div><div class="lk lk-pop-body"><p class="lk-pop-wait">Loading…</p></div>';
+  document.body.appendChild(pop); document.body.classList.add('lk-pop-open');
+  const close = () => {
+    try { sessionStorage.setItem('saz-links-closed', '1'); } catch (e) {}
+    pop.classList.add('is-closing'); document.body.classList.remove('lk-pop-open');
+    setTimeout(() => pop.remove(), 320); removeEventListener('keydown', onKey);
+  };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', onKey);
+  pop.querySelector('.lk-pop-close').addEventListener('click', close);
+  // following a link on the homepage itself (a museum room, an album section) closes it
+  pop.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (a && /^(index\.html)?#/.test(a.getAttribute('href'))) close(); });
+  fetch('links.html').then(r => r.ok ? r.text() : Promise.reject()).then(html => {
+    const main = new DOMParser().parseFromString(html, 'text/html').querySelector('main.lk');
+    if (!main) return close();
+    pop.querySelector('.lk-pop-body').innerHTML = main.innerHTML;
+    if (typeof initLinks === 'function') initLinks(pop);
+    pop.querySelector('.lk-pop-close').focus({ preventScroll: true });
+  }).catch(close);
 })();
+
+
+// one player, a tab for each service (Spotify, Apple Music, SoundCloud, Bandcamp); remembers the one you picked
+function sourcePlayer(el, auto) {
+  const names = { sp: 'Spotify', ap: 'Apple Music', sc: 'SoundCloud', scx: 'SoundCloud: extended', bc: 'Bandcamp' };
+  let srcs = []; try { srcs = JSON.parse(el.dataset.sources); } catch (e) {}
+  if (!srcs.length) return;
+  const title = el.dataset.title || '';
+  el.innerHTML = (srcs.length > 1 ? `<div class="src-tabs" role="tablist" aria-label="Listen on">${srcs.map(s => `<button type="button" role="tab" data-k="${s.k}">${names[s.k] || s.k}</button>`).join('')}</div>` : '') + '<div class="src-frame"></div>';
+  const show = (k, play) => {
+    const s = srcs.find(x => x.k === k) || srcs[0];
+    el.querySelectorAll('.src-tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.k === s.k));
+    const src = play && s.k.startsWith('sc') ? s.src.replace('auto_play=false', 'auto_play=true') : s.src;
+    el.querySelector('.src-frame').innerHTML = `<iframe class="player player-${s.k}" src="${src}" height="${s.h}" title="${title.replace(/"/g, '&quot;')} on ${names[s.k] || s.k}" loading="lazy" allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture"></iframe>`;
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('.src-tabs button'); if (!b) return; show(b.dataset.k, true); try { localStorage.setItem('saz-source', b.dataset.k === 'scx' ? 'sc' : b.dataset.k); } catch (err) {} });
+  let pref = null; try { pref = localStorage.getItem('saz-source'); } catch (e) {}
+  show((srcs.find(s => s.k === pref) || srcs[0]).k, auto);
+}
+document.querySelectorAll('.src-player[data-sources]').forEach(el => sourcePlayer(el, false));

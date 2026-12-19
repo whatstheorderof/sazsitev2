@@ -71,6 +71,10 @@ main = f'''<main id="main" class="lk">
     <button class="lk-share" type="button">{SHARE} <span>Share this page</span></button>
   </section>
 
+  <section class="lk-sec" aria-label="The SAZ museum">
+    <a class="lk-feature" href="museum.html"><img src="assets/img/museum/preview-day-sm.jpg" alt="Inside the SAZ museum" loading="lazy" decoding="async" width="800" height="501"><span><em class="lk-feature-tag">New · 3D</em><strong>Walk the SAZ museum</strong><small>Every era of SAZ in one place: covers on the walls, listening booths, a singles room and a cinema. Works on your phone.</small></span></a>
+  </section>
+
   <section class="lk-sec" aria-labelledby="lk-music">
     <h2 class="lk-h" id="lk-music">New music</h2>
     <div id="lk-releases">{rel_html}</div>
@@ -94,7 +98,6 @@ main = f'''<main id="main" class="lk">
     <h2 class="lk-h" id="lk-site">On the site</h2>
     <ul class="lk-list">
       {link("albums.html#singles", "All the singles", "Every single and feature, from both Spotify profiles, in one place", ext=False)}
-      {link("museum.html", "The SAZ museum", "Walk through the eras, with a cinema and listening booths", ext=False)}
       {link("store.html", "Buy instrumentals", "Beats and instrumentals, ready to license", ext=False)}
       {link("watch.html", "Watch", "Every music video and live session", ext=False)}
       {link("gallery.html", "Gallery", "Photos from the band years", ext=False)}
