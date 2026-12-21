@@ -71,8 +71,8 @@ main = f'''<main id="main" class="lk">
     <button class="lk-share" type="button">{SHARE} <span>Share this page</span></button>
   </section>
 
-  <section class="lk-sec" aria-label="The SAZ museum">
-    <a class="lk-feature" href="museum.html"><img src="assets/img/museum/preview-day-sm.jpg" alt="Inside the SAZ museum" loading="lazy" decoding="async" width="800" height="501"><span><em class="lk-feature-tag">New · 3D</em><strong>Walk the SAZ museum</strong><small>Every era of SAZ in one place: covers on the walls, listening booths, a singles room and a cinema. Works on your phone.</small></span></a>
+  <section class="lk-sec" aria-label="The SAZ Museum">
+    <a class="lk-feature" href="museum.html"><img src="assets/img/museum/preview-day-sm.jpg" alt="Inside The SAZ Museum" loading="lazy" decoding="async" width="800" height="501"><span><em class="lk-feature-tag">New · 3D</em><strong>Walk through The SAZ Museum</strong><small>Every era of SAZ in one place: covers on the walls, listening booths, a singles room and a cinema. Works on your phone.</small></span></a>
   </section>
 
   <section class="lk-sec" aria-labelledby="lk-music">

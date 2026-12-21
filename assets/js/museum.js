@@ -347,14 +347,100 @@ const initMuseum = (gallery) => {
     return { cols, len: Math.max(MIN_D, Math.max(side[0], side[1]) - GAP + END) };
   }
 
+  // a picture in a gold frame (used by side rooms)
+  function hang(room, it, x, y, z, ry, hgt, maxW, ri) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: it.type === 'img' ? 0xd9d4de : 0xffffff, toneMapped: false });
+    const pic = new THREE.Mesh(planeGeo, mat), fr = new THREE.Mesh(boxGeo, M.gold), inset = new THREE.Mesh(planeGeo, M.black);
+    pic.position.z = 0.1; g.add(fr, inset, pic); fr.castShadow = true;
+    const border = hgt < 1.1 ? 0.09 : 0.14;
+    const setSize = aspect => { let h = hgt, w = h * aspect; if (w > maxW) { w = maxW; h = w / aspect; } pic.scale.set(w, h, 1); fr.scale.set(w + border * 2, h + border * 2, 0.12); fr.position.z = 0.03; inset.scale.set(w + 0.05, h + 0.05, 1); inset.position.z = 0.095; };
+    setSize(it.type === 'text' ? 1 : it.w && it.h ? it.w / it.h : 1);
+    g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+    pic.userData.item = it; pickables.push(pic);
+    if (it.type === 'text') { mat.map = plaqueTex(it.title, NEON[ri % NEON.length], it.sub); mat.needsUpdate = true; }
+    else room.arts.push({ it, mat, setSize, g, pic, known: !!(it.w && it.h) });
+  }
+  // a listening booth: marble podium, tilted cover, headphones on a hook, neon ring (sx = which way it leans)
+  function booth(room, it, sources, px, pz, sx, ri) {
+    const item = { type: 'listen', title: it.title, sub: it.sub, sources, cover: it.src, href: it.href };
+    const base = box(M.marble, 0.55, 0.98, 0.55, px, 0.49, pz); box(M.gold, 0.6, 0.06, 0.6, px, 0.03, pz, false); box(M.gold, 0.6, 0.04, 0.6, px, 0.98, pz, false);
+    const top = new THREE.Group(); top.position.set(px, 1.08, pz); top.rotation.z = sx * 0.5; scene.add(top);
+    const plate = new THREE.Mesh(boxGeo, M.gold); plate.scale.set(0.62, 0.05, 0.56); plate.castShadow = true; top.add(plate);
+    const coverMat = new THREE.MeshBasicMaterial({ color: 0xd9d4de, toneMapped: false });
+    const cover = new THREE.Mesh(planeGeo, coverMat); cover.scale.set(0.46, 0.46, 1); cover.position.y = 0.027; cover.rotation.set(-Math.PI / 2, 0, -sx * Math.PI / 2); top.add(cover);
+    room.covers.push({ src: it.src, mat: coverMat });
+    const phones = new THREE.Group(); phones.position.set(px - sx * 0.3, 0.78, pz); scene.add(phones);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 8, 24, Math.PI), M.black); band.rotation.y = Math.PI / 2; phones.add(band);
+    for (const cz of [-0.12, 0.12]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 18), M.black); cup.rotation.z = Math.PI / 2; cup.position.z = cz; phones.add(cup); }
+    box(M.gold, 0.08, 0.03, 0.03, px - sx * 0.31, 0.9, pz, false);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.016, 6, 40), neonMat(NEON[ri % NEON.length])); ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.02, pz); scene.add(ring);
+    item.ring = ring; item.phones = phones;
+    for (const m of [base, plate, cover, band]) { m.userData.item = item; pickables.push(m); }
+    blocks.push({ x0: px - 0.42, x1: px + 0.42, z0: pz - 0.42, z1: pz + 0.42 });
+  }
+  // a side room: an open-air courtyard through a doorway in the right-hand wall
+  function buildAnnex(r, doorZ, AL, ri) {
+    const x0 = W / 2 + 0.61, x1 = x0 + AW, za = doorZ + AL / 2, zb = doorZ - AL / 2, xc = (x0 + x1) / 2;
+    const room = { ...r, annex: true, x0, x1, z0: za, z1: zb, door: doorZ, arts: [], covers: [], loaded: false };
+    const neon = neonMat(NEON[(ri + 2) % NEON.length]), fl = floorMats[(ri + 1) % floorMats.length];
+    rect(fl.m, x0, x1, za, zb, 0, fl.w, fl.h);
+    rect(M.path, x0, x1 - 2.2, doorZ + 1.1, doorZ - 1.1, 0.015, 2, 2);
+    // far wall and the two end walls, with the same crown, trim and neon as the main rooms
+    face(AL, H, x1, H / 2, doorZ, -Math.PI / 2); box(M.marble, 0.6, H, AL + 1.2, x1 + 0.31, H / 2, doorZ);
+    box(M.marble, 0.95, 0.32, AL, x1 - 0.05, H + 0.16, doorZ); box(M.marble, 0.6, 0.3, AL, x1 + 0.12, H + 0.47, doorZ);
+    box(M.gold, 0.06, 0.08, AL, x1 - 0.53, H - 0.02, doorZ, false); box(neon, 0.03, 0.03, AL, x1 - 0.02, 0.22, doorZ, false);
+    fringe(x1 - 0.42, za, x1 - 0.42, zb, -1, 0);
+    for (const [zw, f] of [[za, -1], [zb, 1]]) {
+      face(AW, H, xc, H / 2, zw, f > 0 ? 0 : Math.PI); box(M.marble, AW + 0.6, H, 0.6, xc, H / 2, zw - f * 0.31);
+      box(M.marble, AW, 0.32, 0.95, xc, H + 0.16, zw + f * 0.05); box(M.marble, AW, 0.3, 0.6, xc, H + 0.47, zw - f * 0.12);
+      box(M.gold, AW, 0.08, 0.06, xc, H - 0.02, zw + f * 0.53, false); box(neon, AW, 0.03, 0.03, xc, 0.22, zw + f * 0.02, false);
+      fringe(x0, zw + f * 0.42, x1, zw + f * 0.42, 0, f);
+    }
+    // the courtyard side of the wall it shares with the big room
+    face(za - (doorZ + DOOR / 2), H, x0, H / 2, (za + doorZ + DOOR / 2) / 2, Math.PI / 2);
+    face((doorZ - DOOR / 2) - zb, H, x0, H / 2, (doorZ - DOOR / 2 + zb) / 2, Math.PI / 2);
+    face(DOOR, H - DOOR_H, x0, DOOR_H + (H - DOOR_H) / 2, doorZ, Math.PI / 2);
+    // a palm in the far corner
+    const pxp = x1 - 0.9, pzp = za - 0.95;
+    box(M.marble, 1.2, 0.55, 1.2, pxp, 0.275, pzp); box(M.gold, 1.24, 0.06, 1.24, pxp, 0.56, pzp, false);
+    palm(pxp, pzp, 7 + rnd() * 1.5, 1.4, Math.atan2(doorZ - pzp, xc - pxp));
+    blocks.push({ x0: pxp - 0.85, x1: pxp + 0.85, z0: pzp - 0.85, z1: pzp + 0.85 });
+    bush(x0 + 0.6, za - 0.6, 0.34); bush(x0 + 0.6, zb + 0.6, 0.34);
+    // the plaque by the door, the covers on the far wall, a booth under each cover
+    const items = r.items || [], imgs = items.filter(it => it.type === 'img');
+    items.filter(it => it.type === 'text').slice(0, 1).forEach(it => hang(room, it, xc - 1.2, 2.2, za - 0.03, Math.PI, 1.3, 1.6, ri + 2));
+    const n = imgs.length, step = n ? Math.min(3.2, (AL - 2.4) / n) : 0;
+    imgs.forEach((it, k) => {
+      const pz = doorZ + ((n - 1) / 2 - k) * step;
+      hang(room, it, x1 - 0.02, 2.45, pz, -Math.PI / 2, Math.min(1.9, step - 0.5), step - 0.5, ri + 2);
+      const src = it.sources && it.sources.length ? it.sources : [];
+      if (src.length) booth(room, it, src, x1 - 2.4, pz, 1, ri + 2);
+    });
+    return room;
+  }
+
   let cinema = null, z = 0;
+  const sideRooms = data.rooms.filter(r => r.side), mainRooms = data.rooms.filter(r => !r.side);
+  const annexes = [], AW = 9, DOORGAP = DOOR + 1.6;
   const outside = [];
-  data.rooms.forEach((r, ri) => {
+  mainRooms.forEach((r, ri) => {
     const isCin = r.type === 'cinema';
     const { cols, len } = plan(r.items || []);
-    const D = isCin ? 15 : len;
+    // a side room opens off this room: leave a gap in the right-hand wall's pictures for its doorway
+    const side = isCin ? null : sideRooms.find(s => s.side === r.name);
+    let doorOff = 0, AL = 0;
+    if (side) {
+      AL = Math.min(12, Math.max(9, 3 + (side.items || []).filter(it => it.type === 'img').length * 2.4));
+      const list = cols.filter(c => c.s === 1).sort((a, b) => a.off - b.off), k = Math.ceil(list.length / 2);
+      doorOff = Math.max(AL / 2 + 1.6, k ? list[k - 1].off + list[k - 1].w / 2 + GAP + DOORGAP / 2 : 0);
+      const after = list.slice(k);
+      if (after.length) { const shift = doorOff + DOORGAP / 2 + GAP - (after[0].off - after[0].w / 2); if (shift > 0) after.forEach(c => { c.off += shift; }); }
+    }
+    const sideEnd = Math.max(0, ...cols.map(c => c.off + c.w / 2));
+    const D = isCin ? 15 : side ? Math.max(len, sideEnd + END, doorOff + AL / 2 + 1.6) : len;
     const z0 = z, z1 = z - D, zc = (z0 + z1) / 2, neon = neonMat(NEON[ri % NEON.length]);
-    const room = { ...r, z0, z1, i: ri, arts: [], covers: [], loaded: false };
+    const room = { ...r, z0, z1, i: rooms.length, arts: [], covers: [], loaded: false };
     const fl = isCin ? { m: M.floor, w: HEX, h: HEXH } : floorMats[ri % floorMats.length];
     // an album's streaming sources (older data had a single 'listen' player)
     const sourcesOf = it => it.sources && it.sources.length ? it.sources : it.listen ? [{ k: it.listen.type, src: it.listen.src, h: it.listen.h }] : [];
@@ -391,22 +477,40 @@ const initMuseum = (gallery) => {
     }
 
     // side walls with a stepped crown, gold trim and a neon line
+    const wallRun = (sx, za, zb, top = true) => {
+      const L = za - zb, c = (za + zb) / 2; if (L <= 0.01) return;
+      face(L, H, sx * W / 2, H / 2, c, -sx * Math.PI / 2);
+      box(M.marble, 0.6, H, L, sx * (W / 2 + 0.31), H / 2, c);
+      if (top) { box(M.marble, 0.95, 0.32, L, sx * (W / 2 - 0.05), H + 0.16, c); box(M.marble, 0.6, 0.3, L, sx * (W / 2 + 0.12), H + 0.47, c); box(M.marble, 0.3, 0.28, L, sx * (W / 2 + 0.3), H + 0.76, c); }
+      box(M.gold, 0.06, 0.08, L, sx * (W / 2 - 0.53), H - 0.02, c, false);
+      box(neon, 0.03, 0.03, L, sx * (W / 2 - 0.02), 0.22, c, false);
+      fringe(sx * (W / 2 - 0.42), za, sx * (W / 2 - 0.42), zb, -sx, 0);
+    };
+    const doorZ = side ? z0 - doorOff : null;
     for (const sx of [-1, 1]) {
-      face(D, H, sx * W / 2, H / 2, zc, -sx * Math.PI / 2);
-      box(M.marble, 0.6, H, D, sx * (W / 2 + 0.31), H / 2, zc);
-      box(M.marble, 0.95, 0.32, D, sx * (W / 2 - 0.05), H + 0.16, zc);
-      box(M.marble, 0.6, 0.3, D, sx * (W / 2 + 0.12), H + 0.47, zc);
-      box(M.marble, 0.3, 0.28, D, sx * (W / 2 + 0.3), H + 0.76, zc);
-      box(M.gold, 0.06, 0.08, D, sx * (W / 2 - 0.53), H - 0.02, zc, false);
-      box(neon, 0.03, 0.03, D, sx * (W / 2 - 0.02), 0.22, zc, false);
-      fringe(sx * (W / 2 - 0.42), z0, sx * (W / 2 - 0.42), z1, -sx, 0);
+      if (sx === 1 && side) {
+        wallRun(1, z0, doorZ + DOOR / 2); wallRun(1, doorZ - DOOR / 2, z1);
+        // the doorway: marble lintel and crown across the gap, gold lining, neon edges and a sign
+        const xw = W / 2 + 0.31;
+        box(M.marble, 0.6, H + 0.6 - DOOR_H, DOOR + 0.2, xw, DOOR_H + (H + 0.6 - DOOR_H) / 2, doorZ);
+        face(DOOR, H - DOOR_H, W / 2, DOOR_H + (H - DOOR_H) / 2, doorZ, -Math.PI / 2);
+        box(M.marble, 0.95, 0.32, DOOR, W / 2 - 0.05, H + 0.16, doorZ); box(M.marble, 1.0, 0.4, DOOR + 2.4, xw, H + 0.8, doorZ); box(M.marble, 0.8, 0.4, DOOR + 1.2, xw, H + 1.2, doorZ);
+        for (const s2 of [-1, 1]) {
+          box(M.gold, 0.74, DOOR_H - 0.02, 0.12, xw, (DOOR_H - 0.02) / 2, doorZ + s2 * (DOOR / 2 + 0.04), false);
+          for (const fx of [-0.38, 0.38]) box(neon, 0.04, DOOR_H - 0.04, 0.05, xw + fx, (DOOR_H - 0.04) / 2, doorZ + s2 * (DOOR / 2 - 0.035), false);
+        }
+        box(M.gold, 0.74, 0.12, DOOR + 0.2, xw, DOOR_H + 0.04, doorZ, false);
+        plane(new THREE.MeshBasicMaterial({ map: signTex(side.name, side.years, NEON[(ri + 2) % NEON.length]), transparent: true, toneMapped: false }), 4.2, 1.05, W / 2 - 0.03, DOOR_H + (H - DOOR_H) / 2 + 0.05, doorZ, -Math.PI / 2);
+        drape(W / 2 - 0.03, doorZ + DOOR / 2 + 0.5, -1, 0, 1.4, 0.5);
+      } else wallRun(sx, z0, z1);
     }
+    const annexRoom = side ? buildAnnex(side, doorZ, AL, ri) : null;
     const endWall = (zw, facing) => {
       face(W, H, 0, H / 2, zw, facing > 0 ? 0 : Math.PI); box(M.marble, W + 1.2, H + 0.9, 0.6, 0, (H + 0.9) / 2, zw - facing * 0.31);
       box(M.gold, W, 0.08, 0.06, 0, H - 0.02, zw + facing * 0.03, false);
     };
     if (ri === 0) endWall(z0, -1);
-    if (ri === data.rooms.length - 1) endWall(z1, 1);
+    if (ri === mainRooms.length - 1) endWall(z1, 1);
     else {                                                        // doorway with a stepped lintel, gold frame and neon edge
       const sw = (W - DOOR) / 2;
       for (const sx of [-1, 1]) {
@@ -419,7 +523,7 @@ const initMuseum = (gallery) => {
       box(M.marble, DOOR + 0.2, H + 0.6 - DOOR_H, 0.6, 0, DOOR_H + (H + 0.6 - DOOR_H) / 2, z1);
       box(M.marble, DOOR + 2.4, 0.4, 1.0, 0, H + 0.8, z1); box(M.marble, DOOR + 1.2, 0.4, 0.8, 0, H + 1.2, z1);
       box(M.gold, DOOR + 0.2, 0.12, 0.74, 0, DOOR_H + 0.04, z1, false);
-      const nx = data.rooms[ri + 1];
+      const nx = mainRooms[ri + 1];
       const sign = plane(new THREE.MeshBasicMaterial({ map: signTex(nx.name, nx.years, NEON[(ri + 1) % NEON.length]), transparent: true, toneMapped: false }), 4.2, 1.05, 0, DOOR_H + (H - DOOR_H) / 2 + 0.05, z1 + 0.32);
       void sign;
       drape(-DOOR / 2 - 0.5, z1 + 0.32, 0, 1, 1.6, 0.6); drape(DOOR / 2 + 0.5, z1 + 0.32, 0, 1, 1.2, 0.5);
@@ -437,7 +541,7 @@ const initMuseum = (gallery) => {
         blocks.push({ x0: px - 0.85, x1: px + 0.85, z0: pz - 0.85, z1: pz + 0.85 });
       }
     }
-    for (let oz = z0 - 3; oz > z1; oz -= 8 + rnd() * 4) for (const sx of [-1, 1]) outside.push([sx * (W / 2 + 2.5 + rnd() * 4), oz - rnd() * 3]);
+    for (let oz = z0 - 3; oz > z1; oz -= 8 + rnd() * 4) for (const sx of [-1, 1]) { const px = sx * (W / 2 + 2.5 + rnd() * 4), pz = oz - rnd() * 3; outside.push(sx > 0 && side && Math.abs(pz - doorZ) < AL / 2 + 3 ? [px + AW + 1.4, pz] : [px, pz]); }
 
     // pictures: gold frames on the marble
     cols.forEach(c => c.items.forEach(p => {
@@ -458,7 +562,7 @@ const initMuseum = (gallery) => {
     // ivy in the gaps between pictures
     for (const sx of [0, 1]) {
       const list = cols.filter(c => c.s === sx).sort((a, b) => a.off - b.off);
-      list.forEach((c, k) => { if (k % 2 === 0) { const gz = z0 - (c.off + c.w / 2 + GAP / 2); if (gz > z1 + 1) drape(sx ? W / 2 - 0.01 : -W / 2 + 0.01, gz, sx ? -1 : 1, 0, 0.6 + rnd() * 0.9, 0.28); } });
+      list.forEach((c, k) => { if (k % 2 === 0) { const gz = z0 - (c.off + c.w / 2 + GAP / 2); if (gz > z1 + 1 && !(sx && side && Math.abs(gz - doorZ) < DOORGAP / 2 + 0.4)) drape(sx ? W / 2 - 0.01 : -W / 2 + 0.01, gz, sx ? -1 : 1, 0, 0.6 + rnd() * 0.9, 0.28); } });
     }
 
     if (isCin) {
@@ -488,7 +592,7 @@ const initMuseum = (gallery) => {
       for (const cx of [-5.4, 5.4]) for (const cz of [z1 + 4.6, z1 + 12.2]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, H, 20), M.black); col.position.set(cx, H / 2, cz); col.castShadow = true; scene.add(col); blocks.push({ x0: cx - 0.45, x1: cx + 0.45, z0: cz - 0.45, z1: cz + 0.45 }); }
       for (let dx = -5.5; dx <= 5.5; dx += 1.4) drape(dx, z1 + 12.75, 0, 1, 0.5 + rnd() * 1.2, 0.45);
       for (const [bx, bz] of [[-5.6, z0 - 1.2], [5.6, z0 - 1.2], [-5.6, z1 + 2], [5.6, z1 + 2]]) bush(bx, bz, 0.42);
-      cinema = { i: ri, seat: { x: 0, z: rowsZ[0] - 0.1 }, screenZ: z1 + 0.16, sw, sh, sy };
+      cinema = { i: room.i, seat: { x: 0, z: rowsZ[0] - 0.1 }, screenZ: z1 + 0.16, sw, sh, sy };
     }
     // listening booths: a podium for each album down the golden walkway, with headphones on a hook
     if (listens.length) {
@@ -514,6 +618,7 @@ const initMuseum = (gallery) => {
       for (const sx of [-1, 1]) { const inner = sx * (P - 0.75 - 0.45), outer = sx * (POOL + 0.3); blocks.push({ x0: Math.min(inner, outer), x1: Math.max(inner, outer), z0: zLast - 0.45, z1: zFirst + 0.45 }); }
     }
     rooms.push(room); z = z1;
+    if (annexRoom) { annexRoom.i = rooms.length; rooms.push(annexRoom); annexes.push(annexRoom); }
   });
   const zEnd = z;
   outside.forEach(([x, oz]) => palm(x, oz, 9 + rnd() * 4, 1 + rnd() * 1.5, (x > 0 ? 0 : Math.PI) + (rnd() - 0.5) * 2.2, false)); // lean away from the walls
@@ -542,12 +647,17 @@ const initMuseum = (gallery) => {
   // ---------- player
   const me = { x: 0, z: -1.4, y: EYE, yaw: 0, pitch: 0, fov: FOV }, keys = new Set();
   let glide = null, cur = -1, running = false, seated = false, joy = { x: 0, y: 0 }, baseFov = FOV;
-  const roomAt = zz => rooms.findIndex(r => zz <= r.z0 && zz > r.z1);
+  const roomAt = (zz, x = 0) => { const a = rooms.findIndex(r => r.annex && x > W / 2 && zz <= r.z0 + 0.5 && zz > r.z1 - 0.5); return a > -1 ? a : rooms.findIndex(r => !r.annex && zz <= r.z0 && zz > r.z1); };
+  const entryOf = r => r.annex ? { x: r.x0 + 1.4, z: r.door, yaw: -Math.PI / 2 } : { x: 0, z: r.z0 - 1.4, yaw: 0 };
   const inBlock = (x, zz) => blocks.some(b => x > b.x0 && x < b.x1 && zz > b.z0 && zz < b.z1);
   function move(dx, dz) {
     const lim = W / 2 - 0.7, dh = DOOR / 2 - 0.45;
-    let nx = Math.max(-lim, Math.min(lim, me.x + dx)), nz = Math.max(zEnd + 0.7, Math.min(-0.7, me.z + dz));
-    for (const d of dividers) {
+    const regions = [{ x0: -lim, x1: lim, z0: -0.7, z1: zEnd + 0.7 }];
+    annexes.forEach(a => regions.push({ x0: a.x0 + 0.7, x1: a.x1 - 0.7, z0: a.z0 - 0.7, z1: a.z1 + 0.7 }, { x0: lim - 0.05, x1: a.x0 + 0.75, z0: a.door + dh, z1: a.door - dh }));
+    const inR = (x, zz) => regions.find(g => x >= g.x0 && x <= g.x1 && zz <= g.z0 && zz >= g.z1);
+    let nx = me.x + dx, nz = me.z + dz;
+    if (!inR(nx, nz)) { const g = inR(me.x, me.z) || regions[0]; const cx = Math.max(g.x0, Math.min(g.x1, nx)), cz = Math.min(g.z0, Math.max(g.z1, nz)); if (inR(cx, cz)) { nx = cx; nz = cz; } else { nx = me.x; nz = me.z; } }
+    for (const d of (Math.abs(me.x) <= lim + 0.01 ? dividers : [])) {
       const near = Math.abs(nz - d) < 0.6, crossed = (me.z - d) * (nz - d) < 0;
       if (near || crossed) { if (Math.abs(me.x) > dh && Math.abs(me.z - d) >= 0.6) nz = me.z; else if (Math.abs(nz - d) < 0.6) nx = Math.max(-dh, Math.min(dh, nx)); }
     }
@@ -704,7 +814,7 @@ const initMuseum = (gallery) => {
   stick.addEventListener('pointerup', jend); stick.addEventListener('pointercancel', jend);
 
   // room chips
-  rooms.forEach(r => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = r.name; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => { if (seated) return; glide = { x: 0, z: r.z0 - 1.4, yaw: 0, y: EYE, pitch: 0, fov: baseFov }; closePanel(); }); chips.appendChild(b); });
+  rooms.forEach(r => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = r.name; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => { if (seated) return; glide = { ...entryOf(r), y: EYE, pitch: 0, fov: baseFov }; closePanel(); }); chips.appendChild(b); });
 
   // ---------- panel
   function openPanel(it) {
@@ -744,7 +854,7 @@ const initMuseum = (gallery) => {
         f -= joy.y; s += joy.x;
         if (f || s) { const sp = (keys.has('shift') ? 9 : 5.6) * dt * (joy.x || joy.y ? 0.85 : 1), sn = Math.sin(me.yaw), cs = Math.cos(me.yaw); move((-sn * f + cs * s) * sp, (-cs * f - sn * s) * sp); }
       }
-      setRoom(roomAt(me.z));
+      setRoom(roomAt(me.z, me.x));
     } else { me.yaw = Math.sin(now / 4000) * 0.25; }
     camera.position.set(me.x, me.y, me.z); camera.rotation.y = me.yaw; camera.rotation.x = me.pitch;
     if (camera.fov !== me.fov) { camera.fov = me.fov; }
@@ -763,9 +873,9 @@ const initMuseum = (gallery) => {
   // links into a room: museum.html#singles, #discography, #cinema ...
   const roomSlug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const hashRoom = () => { const h = decodeURIComponent(location.hash.slice(1)).toLowerCase(); return h ? rooms.findIndex(r => roomSlug(r.name) === h) : -1; };
-  function goHash() { const i = hashRoom(); if (i < 0) return false; me.x = 0; me.z = rooms[i].z0 - 1.4; me.yaw = 0; me.pitch = 0; setRoom(i); return true; }
-  { const i = hashRoom(), b = $('.m-enter'); if (i > 0) b.textContent = `Enter the museum: ${rooms[i].name}`; }
-  addEventListener('hashchange', () => { const i = hashRoom(); if (i < 0 || seated) return; if (running) { const r = rooms[i]; glide = { x: 0, z: r.z0 - 1.4, yaw: 0, y: EYE, pitch: 0, fov: baseFov }; } });
+  function goHash() { const i = hashRoom(); if (i < 0) return false; const e = entryOf(rooms[i]); me.x = e.x; me.z = e.z; me.yaw = e.yaw; me.pitch = 0; setRoom(i); return true; }
+  { const i = hashRoom(), b = $('.m-enter'); if (i > 0) b.textContent = `Enter The SAZ Museum: ${rooms[i].name}`; }
+  addEventListener('hashchange', () => { const i = hashRoom(); if (i < 0 || seated) return; if (running) { const r = rooms[i]; glide = { ...entryOf(r), y: EYE, pitch: 0, fov: baseFov }; } });
   $('.m-enter').addEventListener('click', () => { startEl.hidden = true; running = true; me.yaw = 0; wrap.classList.add('is-running'); canvas.focus(); if (!goHash()) setRoom(0); });
   window.__museum = { me, rooms, openPanel, pickables, sit, stand, cinema, listen, setTime: t => { tod = t; } };
 };

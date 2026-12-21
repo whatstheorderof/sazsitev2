@@ -1,4 +1,4 @@
-"""Singles: one list (assets/data/singles.json) feeds the Albums page, the museum's Singles room and the menu.
+"""Singles: one list (assets/data/singles.json) feeds the Albums page, The SAZ Museum's Singles room and the menu.
 
 Run from the site folder:  python3 tools/build-singles.py .
 To add a single, add an entry to assets/data/singles.json (title, spotify album id, date, with, cover) and run it again.
@@ -57,7 +57,7 @@ section = f'''<!-- singles: built by tools/build-singles.py from assets/data/sin
 <section class="page-head singles-head" id="singles">
   <h2 class="h-xxl">Singles</h2>
   <p class="lede">{len(singles)} singles and features from {years[0]} to {years[-1]}, from both SAZ profiles on Spotify, together in one place.</p>
-  <a class="mcta" href="museum.html#singles"><img src="assets/img/museum/preview-day-sm.jpg" alt="" loading="lazy" decoding="async" width="800" height="501"><span><strong>Hear them in the museum</strong><small>The singles have their own room. Click a cover on the wall to play it.</small></span><span class="mcta-go" aria-hidden="true">Enter</span></a>
+  <a class="mcta" href="museum.html#singles"><img src="assets/img/museum/preview-day-sm.jpg" alt="" loading="lazy" decoding="async" width="800" height="501"><span><strong>Hear them in The SAZ Museum</strong><small>The singles have their own room. Click a cover on the wall to play it.</small></span><span class="mcta-go" aria-hidden="true">Enter</span></a>
 </section>
 <section class="singles">{''.join(cards)}</section>
 <!-- /singles -->'''

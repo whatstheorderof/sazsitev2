@@ -717,3 +717,12 @@ body.lk-pop-open { overflow: hidden; }
 .tracklist { margin: 0; padding: 0; list-style: none; counter-reset: t; max-width: 760px; }
 .tracklist li { counter-increment: t; display: flex; gap: 1rem; padding: .85rem 0; border-top: 1px solid var(--night-3); font-size: 1.08rem; }
 .tracklist li::before { content: counter(t, decimal-leading-zero); color: var(--dim); font-variant-numeric: tabular-nums; min-width: 2ch; }
+
+/* side projects */
+.sp-meta { margin: .5rem 0 1rem; color: var(--dim); }
+.side-projects .tracklist { margin-bottom: 1.2rem; }
+.side-projects .src-player { margin-top: 1.2rem; }
+
+/* names keep their capitals (the site's headings are otherwise lowercase) */
+.keep-case { text-transform: none !important; }
+.m-title { font-size: clamp(2.8rem, 9vw, 8rem); line-height: .9; }
