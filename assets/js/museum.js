@@ -21,14 +21,15 @@ const initMuseum = (gallery) => {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) {}
   if (!renderer) { startEl.querySelector('.m-start-inner').innerHTML = '<h1 class="h-xl">museum</h1><p class="lede">Your browser could not start 3D graphics. You can see the same work in the <a href="gallery.html">gallery</a> and on the <a href="releases.html">releases</a> page.</p>'; return; }
-  renderer.outputEncoding = THREE.sRGBEncoding;
+  THREE.ColorManagement.enabled = false;                       // colours as written, like the original build
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const W = 14, H = 5, DOOR = 3.2, DOOR_H = 3.7, EYE = 1.65, SEAT_EYE = 1.2, FOV = 68;
   const PATH = 1.4, POOL = 3.9;                                 // centre walkway |x| < PATH, pools PATH..POOL, side walkways POOL..W/2
   const mobile = matchMedia('(pointer: coarse)').matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const HAZE = 0xf6e3ee;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HAZE, 45, 170);
@@ -38,7 +39,7 @@ const initMuseum = (gallery) => {
   // ---------- texture helpers
   const DISPLAY = '"Big Shoulders Display", "Arial Narrow", sans-serif', TEXT = 'Newsreader, Georgia, serif';
   const MAXA = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  function pix(t) { t.encoding = THREE.sRGBEncoding; t.anisotropy = MAXA; return t; }
+  function pix(t) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXA; return t; }
   function cv(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
   const tex = (w, h, draw) => pix(new THREE.CanvasTexture(cv(w, h, draw)));
   const rep = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
@@ -144,7 +145,7 @@ const initMuseum = (gallery) => {
   });
   const depthOf = map => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.45 });
   const NEON = ['#ff4fd8', '#ffb547', '#7cf2ff', '#ff4fd8'];
-  const neonMat = hex => new THREE.MeshBasicMaterial({ color: hex, toneMapped: false });
+  const neonMat = hex => { const m = new THREE.MeshBasicMaterial({ color: hex, toneMapped: false }); m.userData.neon = true; return m; };
 
   // ---------- sky and light
   const skyMat = new THREE.ShaderMaterial({
@@ -168,7 +169,7 @@ const initMuseum = (gallery) => {
     const pm = new THREE.PMREMGenerator(renderer);
     const make = stops => {
       const c = cv(512, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-      const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+      const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
       const out = pm.fromEquirectangular(t).texture; t.dispose(); return out;
     };
     const e = {
@@ -179,12 +180,23 @@ const initMuseum = (gallery) => {
     pm.dispose(); return e;
   })();
   scene.environment = ENV.day;
-  const hemi = new THREE.HemisphereLight(0xdcecff, 0xf2d6c4, 0.6); scene.add(hemi);
+  const HDR_SKY = { day: ['assets/img/museum/sky-day.hdr', 0.32], gold: ['assets/img/museum/sky-sunset.hdr', 0.4] };
+  const envLevel = { day: 1, gold: 1, night: 1 };
+  if (THREE.HDRLoader) for (const [k, [url, level]] of Object.entries(HDR_SKY)) {
+    new THREE.HDRLoader().load(url, t => {
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      const pm = new THREE.PMREMGenerator(renderer); ENV[k] = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+      envLevel[k] = level;
+      if (typeof envNow !== 'undefined' && envNow === k) { scene.environment = ENV[k]; scene.environmentIntensity = level; }
+    });
+  }
+  const LU = Math.PI;                                           // old light strengths x pi = the same brightness in today's units
+  const hemi = new THREE.HemisphereLight(0xdcecff, 0xf2d6c4, 0.6 * LU); scene.add(hemi);
   const lantern = new THREE.PointLight(0xffd9a8, 0, 11, 2); scene.add(lantern);   // a soft glow around you at night
-  const sun = new THREE.DirectionalLight(0xfff0db, 1.5);
+  const sun = new THREE.DirectionalLight(0xfff0db, 1.5 * LU);
   sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 90 });
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   scene.add(sun, sun.target);
   const SUN = new THREE.Vector3(-0.45, 0.8, 0.4).normalize().multiplyScalar(40);
 
@@ -209,14 +221,14 @@ const initMuseum = (gallery) => {
     skyMat.uniforms.top.value.copy(blend('top', w)); skyMat.uniforms.mid.value.copy(blend('mid', w)); skyMat.uniforms.low.value.copy(blend('low', w));
     skyMat.uniforms.sun.value.copy(sunDir); skyMat.uniforms.sunVis.value = smooth(-0.08, 0.04, e); skyMat.uniforms.night.value = wn;
     scene.fog.color.copy(blend('fog', w));
-    hemi.color.copy(blend('hs', w)); hemi.groundColor.copy(blend('hg', w)); hemi.intensity = SKY.day.hI * w.day + SKY.gold.hI * w.gold + SKY.night.hI * w.night;
+    hemi.color.copy(blend('hs', w)); hemi.groundColor.copy(blend('hg', w)); hemi.intensity = LU * (SKY.day.hI * w.day + SKY.gold.hI * w.gold + SKY.night.hI * w.night);
     const sunUp = smooth(-0.06, 0.06, e), moonUp = 1 - smooth(-0.24, -0.06, e);
-    if (e > -0.06) { SUN.copy(sunDir).multiplyScalar(40); sun.color.copy(blend('sun', { day: w.day, gold: w.gold + w.night, night: 0 })); sun.intensity = (SKY.day.sunI * w.day + SKY.gold.sunI * (w.gold + w.night)) * sunUp; }
-    else { SUN.copy(sunDir).multiplyScalar(-40); sun.color.copy(SKY.night.sun); sun.intensity = SKY.night.sunI * moonUp; }
+    if (e > -0.06) { SUN.copy(sunDir).multiplyScalar(40); sun.color.copy(blend('sun', { day: w.day, gold: w.gold + w.night, night: 0 })); sun.intensity = LU * (SKY.day.sunI * w.day + SKY.gold.sunI * (w.gold + w.night)) * sunUp; }
+    else { SUN.copy(sunDir).multiplyScalar(-40); sun.color.copy(SKY.night.sun); sun.intensity = LU * SKY.night.sunI * moonUp; }
     if (SUN.y < 6) SUN.y = 6;                                   // keep shadows from stretching for ever at the horizon
-    lantern.intensity = wn * 0.9;
+    lantern.intensity = wn * 0.9 * LU * 4;
     const env = wn > 0.5 ? 'night' : w.gold > 0.5 ? 'gold' : 'day';
-    if (env !== envNow) { envNow = env; scene.environment = ENV[env]; }
+    if (env !== envNow) { envNow = env; scene.environment = ENV[env]; scene.environmentIntensity = envLevel[env]; }
     const name = [...PHASES].reverse().find(([t]) => tod >= t)[1];
     if (timeBtn.dataset.phase !== name) { timeBtn.dataset.phase = name; timeBtn.querySelector('span').textContent = name; }
   }
@@ -631,6 +643,22 @@ const initMuseum = (gallery) => {
     inst.castShadow = true; inst.receiveShadow = true; inst.customDepthMaterial = depthOf(leafTex); scene.add(inst);
   }
 
+  { // neon glow
+    const glowMats = new Map(), halo = (color, o) => {
+      const key = color.getHexString() + o; if (!glowMats.has(key)) glowMats.set(key, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      return glowMats.get(key);
+    };
+    const neons = []; scene.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.neon) neons.push(o); });
+    for (const n of neons) {
+      const g = n.geometry, c = n.material.color;
+      if (g.parameters && g.parameters.tube !== undefined) {           // a ring on the floor
+        for (const [t, o] of [[0.05, 0.22], [0.11, 0.08]]) { const h = new THREE.Mesh(new THREE.TorusGeometry(g.parameters.radius, t, 6, 48), halo(c, o)); h.position.copy(n.position); h.rotation.copy(n.rotation); h.renderOrder = 2; n.parent.add(h); }
+      } else {                                                       // a neon tube (a thin box)
+        for (const [pad, o] of [[0.05, 0.22], [0.13, 0.08]]) { const h = new THREE.Mesh(n.geometry, halo(c, o)); h.position.copy(n.position); h.rotation.copy(n.rotation); h.scale.set(n.scale.x + pad, n.scale.y + pad, n.scale.z + pad); h.renderOrder = 2; n.parent.add(h); }
+      }
+    }
+  }
+
   // ---------- lazy pictures
   const loader = new THREE.TextureLoader();
   function loadRoom(room) {
@@ -642,6 +670,100 @@ const initMuseum = (gallery) => {
     }, undefined, () => {                                       // a picture that has gone missing comes off the wall
       a.g.visible = false; const k = pickables.indexOf(a.pic); if (k > -1) pickables.splice(k, 1);
     }));
+  }
+
+
+  // ---------- baked ambient occlusion (Blender: tools/bake-museum-ao.py)
+  const BAKE = { atlas: 2048, pad: 3, version: 2 };
+  function bakeTargets() {
+    const list = [];
+    scene.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !o.visible) return;
+      const m = o.material, g = o.geometry, pr = g.parameters;
+      if (!m || !m.isMeshStandardMaterial || m.transparent || m.alphaTest > 0) return;
+      if (!pr || !(g.type === 'BoxGeometry' || g.type === 'PlaneGeometry') || (pr.widthSegments || 1) > 1 || (pr.heightSegments || 1) > 1 || (pr.depthSegments || 1) > 1 || (pr.width || 0) >= 200) return;
+      const par = o.parent;                                      // pictures and podium tops move or resize, so they stay out
+      if (par && par !== scene && par.children.some(c => c.material && c.material.isMeshBasicMaterial && !c.material.userData.neon)) return;
+      list.push(o);
+    });
+    return list;
+  }
+  function bakeLayout(list) {
+    const A = BAKE.atlas, pad = BAKE.pad, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), quads = [];
+    list.forEach((o, mi) => {
+      o.updateWorldMatrix(true, false);
+      const pos = o.geometry.attributes.position;
+      for (let q = 0; q < pos.count / 4; q++) {
+        a.fromBufferAttribute(pos, q * 4).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(pos, q * 4 + 1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(pos, q * 4 + 2).applyMatrix4(o.matrixWorld);
+        const w = a.distanceTo(b), h = a.distanceTo(c);
+        n.subVectors(b, a).cross(c.clone().sub(a)).normalize();
+        quads.push({ mi, q, w, h, skip: n.y > 0.9 || w < 0.02 || h < 0.02 });   // (b-a)x(c-a) points against the face, so +y here is a face looking down
+      }
+    });
+    let area = 0; quads.forEach(t => { if (!t.skip) area += t.w * t.h; });
+    let D = Math.min(40, Math.sqrt(0.6 * A * A / area));
+    const live = quads.filter(t => !t.skip);
+    for (let tries = 0; tries < 40; tries++) {                    // shelf packing; shrink until everything fits
+      live.forEach(t => { t.pw = Math.max(2, Math.min(A / 4, Math.ceil(t.w * D))); t.ph = Math.max(2, Math.min(A / 4, Math.ceil(t.h * D))); });
+      const order = live.slice().sort((p, q) => q.ph - p.ph);
+      let x = 0, y = 8, rowH = 0, ok = true;                      // the top 8 rows stay white, for faces nobody sees
+      for (const t of order) {
+        if (x + t.pw + pad * 2 > A) { x = 0; y += rowH; rowH = 0; }
+        if (y + t.ph + pad * 2 > A) { ok = false; break; }
+        t.x = x + pad; t.y = y + pad; x += t.pw + pad * 2; rowH = Math.max(rowH, t.ph + pad * 2);
+      }
+      if (ok) break; D *= 0.92;
+    }
+    const uvs = list.map(o => new Float32Array(o.geometry.attributes.position.count * 2));
+    for (const t of quads) for (let i = 0; i < 4; i++) {
+      const k = (t.q * 4 + i) * 2, col = i % 2, row = i >> 1;
+      if (t.skip) { uvs[t.mi][k] = 3 / A; uvs[t.mi][k + 1] = 1 - 3 / A; continue; }
+      uvs[t.mi][k] = (t.x + col * t.pw) / A; uvs[t.mi][k + 1] = 1 - (t.y + row * t.ph) / A;
+    }
+    let hh = 2166136261; const feed = str => { for (let i = 0; i < str.length; i++) { hh ^= str.charCodeAt(i); hh = Math.imul(hh, 16777619) >>> 0; } };
+    feed(JSON.stringify(data.rooms)); feed(`v${BAKE.version}a${A}n${quads.length}m${list.length}`);
+    return { uvs, sig: hh.toString(16) };
+  }
+  function applyBake(info) {
+    const list = bakeTargets(), L = bakeLayout(list);
+    if (info.sig !== L.sig) { console.info('The SAZ Museum: the baked shadows were made for a different layout. Run the bake again (tools/bake-museum-ao.py).'); return; }
+    new THREE.TextureLoader().load(info.atlas, tex => {
+      tex.channel = 1; tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = MAXA; tex.flipY = false;   // Blender's image rows run the glTF way
+      const mats = new Set();
+      list.forEach((o, i) => { const g = o.geometry.clone(); g.setAttribute('uv1', new THREE.BufferAttribute(L.uvs[i], 2)); o.geometry = g; mats.add(o.material); });
+      mats.forEach(m => {
+        m.aoMap = tex; m.aoMapIntensity = 1;
+        // three.js shades only sky light with it; let it soften part of the sunlight too, so corners and contact read
+        m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n#ifdef USE_AOMAP\n reflectedLight.directDiffuse *= mix( 1.0, ambientOcclusion, 0.6 );\n#endif'); };
+        m.customProgramCacheKey = () => 'saz-ao'; m.needsUpdate = true;
+      });
+      // anything else that shares those materials reads the white strip, so it stays as it was
+      const white = new Map(), A = BAKE.atlas;
+      scene.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh || !mats.has(o.material) || o.geometry.attributes.uv1) return;
+        const g = o.geometry.clone(), n = g.attributes.position.count, uv = new Float32Array(n * 2);
+        for (let i = 0; i < n; i++) { uv[i * 2] = 3 / A; uv[i * 2 + 1] = 1 - 3 / A; }
+        g.setAttribute('uv1', new THREE.BufferAttribute(uv, 2)); o.geometry = g;
+      });
+    });
+  }
+  function bakeExport() {
+    const list = bakeTargets(), L = bakeLayout(list), out = new THREE.Scene(), inBake = new Set(list), mat = new THREE.MeshStandardMaterial();
+    list.forEach((o, i) => { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); g.setAttribute('uv1', new THREE.BufferAttribute(L.uvs[i], 2)); const m = new THREE.Mesh(g, mat); m.name = 'B' + i; out.add(m); });
+    scene.traverse(o => {                                        // everything else solid still casts shadow into the bake
+      if (!o.isMesh || inBake.has(o) || o.isInstancedMesh || !o.visible || o === sky) return;
+      const m = o.material; if (!m || m.transparent || m.alphaTest > 0 || (m.userData && m.userData.neon) || m.isShaderMaterial) return;
+      if (o.geometry.parameters && (o.geometry.parameters.width || 0) >= 200) return;
+      o.updateWorldMatrix(true, false); const x = new THREE.Mesh(o.geometry.clone().applyMatrix4(o.matrixWorld), mat); x.name = 'O' + out.children.length; out.add(x);
+    });
+    const tag = new THREE.Object3D(); tag.name = 'SAZ_BAKE'; tag.userData = { sig: L.sig, atlas: BAKE.atlas }; out.add(tag);
+    return new Promise((res, rej) => new THREE.GLTFExporter().parse(out, res, rej, { binary: true }));
+  }
+  fetch('assets/img/museum/ao.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(i => { if (i) applyBake(i); }).catch(() => {});
+  if (/[?&]bake\b/.test(location.search)) {                      // museum.html?bake downloads museum-bake.glb for Blender
+    const sc = document.createElement('script'); sc.src = 'assets/vendor/three-tools.min.js';
+    sc.onload = () => bakeExport().then(buf => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' })); a.download = 'museum-bake.glb'; document.body.appendChild(a); a.click(); a.remove(); });
+    document.head.appendChild(sc);
   }
 
   // ---------- player
@@ -877,7 +999,7 @@ const initMuseum = (gallery) => {
   { const i = hashRoom(), b = $('.m-enter'); if (i > 0) b.textContent = `Enter The SAZ Museum: ${rooms[i].name}`; }
   addEventListener('hashchange', () => { const i = hashRoom(); if (i < 0 || seated) return; if (running) { const r = rooms[i]; glide = { ...entryOf(r), y: EYE, pitch: 0, fov: baseFov }; } });
   $('.m-enter').addEventListener('click', () => { startEl.hidden = true; running = true; me.yaw = 0; wrap.classList.add('is-running'); canvas.focus(); if (!goHash()) setRoom(0); });
-  window.__museum = { me, rooms, openPanel, pickables, sit, stand, cinema, listen, setTime: t => { tod = t; } };
+  window.__museum = { bakeExport, me, rooms, openPanel, pickables, sit, stand, cinema, listen, setTime: t => { tod = t; } };
 };
 (() => {
   const go = gallery => { try { initMuseum(gallery); } catch (e) { console.error(e); } };
