@@ -674,7 +674,7 @@ const initMuseum = (gallery) => {
 
 
   // ---------- baked ambient occlusion (Blender: tools/bake-museum-ao.py)
-  const BAKE = { atlas: 2048, pad: 3, version: 2 };
+  const BAKE = { atlas: 2048, pad: 3, version: 3 };
   function bakeTargets() {
     const list = [];
     scene.traverse(o => {
@@ -721,7 +721,8 @@ const initMuseum = (gallery) => {
       uvs[t.mi][k] = (t.x + col * t.pw) / A; uvs[t.mi][k + 1] = 1 - (t.y + row * t.ph) / A;
     }
     let hh = 2166136261; const feed = str => { for (let i = 0; i < str.length; i++) { hh ^= str.charCodeAt(i); hh = Math.imul(hh, 16777619) >>> 0; } };
-    feed(JSON.stringify(data.rooms)); feed(`v${BAKE.version}a${A}n${quads.length}m${list.length}`);
+    feed(JSON.stringify(data.rooms.map(r => [r.name, r.type, r.side, r.gallery, r.singles, (r.items || []).map(it => [it.type, it.w, it.h, it.big ? 1 : 0, (it.sources || it.play || []).length || it.listen ? 1 : 0])])));   // only what changes the shape of the rooms
+    feed(`v${BAKE.version}a${A}n${quads.length}m${list.length}`);
     return { uvs, sig: hh.toString(16) };
   }
   function applyBake(info) {
