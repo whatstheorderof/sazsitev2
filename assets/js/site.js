@@ -19,6 +19,14 @@
     if (open) $('a', menu)?.focus();
   };
   btn?.addEventListener('click', () => setMenu(menu.hidden));
+  menu?.addEventListener('click', e => { if (e.target.closest('a[href]')) setMenu(false); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || !menu || menu.hidden) return;
+    const f = [btn, ...$$('a[href], button', menu)].filter(x => x && x.offsetParent !== null);
+    const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (i === f.length - 1 || i === -1)) { e.preventDefault(); f[0].focus(); }
+  });
   addEventListener('keydown', e => { if (e.key === 'Escape' && menu && !menu.hidden) { setMenu(false); btn.focus(); } });
 
   // lite youtube
@@ -83,6 +91,7 @@
       info.innerHTML = '';
     }
     const vis = visible(); count.textContent = `${vis.indexOf(i) + 1} of ${vis.length}`;
+    [1, -1].forEach(d => { const n = items[vis[(vis.indexOf(i) + d + vis.length) % vis.length]]; if (n && n.k === 'img') new Image().src = n.src; });   // next and previous load ahead
   }
   function step(d) { const vis = visible(); const p = vis.indexOf(idx); render(vis[(p + d + vis.length) % vis.length]); }
 
@@ -105,6 +114,13 @@
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener('close', () => { art.innerHTML = ''; info.innerHTML = ''; });
   dlg.addEventListener('keydown', e => { if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
+  // phones: swipe the picture left or right to move through the set
+  let sx = null, sy = 0;
+  art.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  art.addEventListener('touchend', e => {
+    if (sx === null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
 
   // contact form: open the visitor's mail app with the message filled in
   const form = $('#contact-form');
@@ -218,7 +234,7 @@ function initLinks(root) {
   const spotifyIco = root.querySelector('.lk-latest .btn-ghost svg')?.outerHTML || '';
   Promise.all(items.map(it => fetch(it.href).then(r => r.ok ? r.text() : '').catch(() => '').then(html => {
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    const img = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+    const img = (doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '').replace(/^https?:\/\/[^/]+\//, '');
     return { ...it, img, thumb: img.replace('assets/img/', 'assets/img/thumbs/'), year: doc.querySelector('.album-year')?.textContent.trim() || '', spotify: doc.querySelector('a[href^="https://open.spotify.com/album/"]')?.href || '' };
   }))).then(list => {
     list = list.filter(r => r.img);
@@ -251,7 +267,7 @@ if (document.body.classList.contains('links-page')) initLinks(document);
   addEventListener('keydown', onKey);
   pop.querySelector('.lk-pop-close').addEventListener('click', close);
   // following a link on the homepage itself (a museum room, an album section) closes it
-  pop.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (a && /^(index\.html)?#/.test(a.getAttribute('href'))) close(); });
+  pop.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a) return; if (/^(index\.html)?#/.test(a.getAttribute('href'))) close(); else try { sessionStorage.setItem('saz-links-closed', '1'); } catch (err) {} });
   fetch('links.html').then(r => r.ok ? r.text() : Promise.reject()).then(html => {
     const main = new DOMParser().parseFromString(html, 'text/html').querySelector('main.lk');
     if (!main) return close();
@@ -275,6 +291,11 @@ function sourcePlayer(el, auto) {
     const src = play && s.k.startsWith('sc') ? s.src.replace('auto_play=false', 'auto_play=true') : s.src;
     el.querySelector('.src-frame').innerHTML = `<iframe class="player player-${s.k}" src="${src}" height="${s.h}" title="${title.replace(/"/g, '&quot;')} on ${names[s.k] || s.k}" loading="lazy" allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture"></iframe>`;
   };
+  el.addEventListener('keydown', e => {
+    const b = e.target.closest('.src-tabs button'); if (!b || !/^Arrow(Left|Right)$/.test(e.key)) return;
+    const all = [...el.querySelectorAll('.src-tabs button')], n = all[(all.indexOf(b) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length];
+    n.focus(); n.click();
+  });
   el.addEventListener('click', e => { const b = e.target.closest('.src-tabs button'); if (!b) return; show(b.dataset.k, true); try { localStorage.setItem('saz-source', b.dataset.k === 'scx' ? 'sc' : b.dataset.k); } catch (err) {} });
   let pref = null; try { pref = localStorage.getItem('saz-source'); } catch (e) {}
   show((srcs.find(s => s.k === pref) || srcs[0]).k, auto);

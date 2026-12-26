@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sazv2.vercel.app/sitemap.xml

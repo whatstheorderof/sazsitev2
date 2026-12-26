@@ -33,7 +33,7 @@ for href, title in re.findall(r'<a href="([^"]+)">([^<]+)</a>', disc):
     if not os.path.exists(href): continue
     page = open(href, encoding='utf-8').read()
     img = re.search(r'property="og:image" content="([^"]+)"', page)
-    img = img.group(1) if img else ''
+    img = re.sub(r'^https?://[^/]+/', '', img.group(1)) if img else ''   # tools/seo.py makes it a full address; the page uses the local file
     th = img.replace('assets/img/', 'assets/img/thumbs/', 1)
     year = re.search(r'<p class="album-year">([^<]+)</p>', page)
     sp = re.search(r'href="(https://open\.spotify\.com/album/[^"]+)"', page)
