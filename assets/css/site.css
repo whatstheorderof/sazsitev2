@@ -746,3 +746,4 @@ body.lk-pop-open { overflow: hidden; }
 
 /* long addresses used as link text wrap instead of widening the page */
 .prose a, .lede a, .credits a { overflow-wrap: anywhere; }
+.latest-copy .src-player { margin-top: 1.6rem; }
